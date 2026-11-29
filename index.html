@@ -411,7 +411,7 @@
     </div>
 
     <button class="btn-download" id="downloadBtn">Export 10s Reel (540×960)</button>
-    <span class="hint" id="exportStatus">540×960 @ 15fps export (10s fixed: trims longer than 10s, loops shorter than 10s).</span>
+    <span class="hint" id="exportStatus">540×960 @ 15fps fixed-duration export (10s).</span>
   </div>
 
   <!-- Live Preview Canvas (Right) -->
@@ -488,7 +488,7 @@
       const { width, height, scale } = getSelectedResolution();
       downloadBtn.textContent = `Export 10s Reel (${width}×${height})`;
       const modeHint = scale <= 1.5 ? 'Light / Fast' : scale <= 2 ? 'HD' : 'Full HD';
-      exportStatus.textContent = `${width}×${height} (${modeHint}) @ 15fps export (10s fixed: trims longer than 10s, loops shorter than 10s).`;
+      exportStatus.textContent = `${width}×${height} (${modeHint}) @ 15fps fixed 10s export.`;
     }
 
     resolutionSelect.addEventListener('change', syncExportLabel);
@@ -620,10 +620,9 @@
       if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
         return null;
       }
-      // WebM has much more reliable duration/chunk finalization in browser MediaRecorder than raw MP4 stream
       const candidates = [
-        'video/webm;codecs=vp9',
         'video/webm;codecs=vp8',
+        'video/webm;codecs=vp9',
         'video/webm',
         'video/mp4;codecs=avc1.42E01E',
         'video/mp4'
@@ -634,6 +633,22 @@
         }
       }
       return null;
+    }
+
+    // Injects an 8-byte IEEE 754 double Duration element into WebM Segment Info so gallery/players show real duration instead of 00:00
+    async function injectWebmDuration(blob, durationMs) {
+      const buffer = await blob.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+
+      // EBML element ID for Duration is 0x44 0x89
+      for (let i = 0; i < bytes.length - 10; i++) {
+        if (bytes[i] === 0x44 && bytes[i + 1] === 0x89 && bytes[i + 2] === 0x88) {
+          const view = new DataView(buffer);
+          view.setFloat64(i + 3, durationMs, false);
+          return new Blob([buffer], { type: blob.type || 'video/webm' });
+        }
+      }
+      return blob;
     }
 
     async function loadCanvasSafeAvatar(imgElement) {
@@ -658,7 +673,7 @@
 
       const recorderMime = pickSupportedMimeType();
       if (!recorderMime || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
-        exportStatus.textContent = 'This browser does not support canvas video recording. Try latest Chrome/Edge.';
+        exportStatus.textContent = 'This browser does not support video recording. Try latest Chrome/Edge.';
         return;
       }
 
@@ -679,7 +694,7 @@
       const offCanvas = document.createElement('canvas');
       offCanvas.width = W;
       offCanvas.height = H;
-      const ctx = offCanvas.getContext('2d', { alpha: false, desynchronized: true });
+      const ctx = offCanvas.getContext('2d', { alpha: false });
 
       const pfpImg = await loadCanvasSafeAvatar(pfpPreview);
 
@@ -727,7 +742,13 @@
       });
 
       const fps = 15;
-      const stream = offCanvas.captureStream(fps);
+      const totalFrames = TARGET_DURATION_SEC * fps;
+      const frameIntervalMs = 1000 / fps;
+
+      // Capture stream without fixed-fps argument so each frame is pushed cleanly when drawn
+      const stream = offCanvas.captureStream();
+      const videoTrack = stream.getVideoTracks()[0];
+
       const recorder = new MediaRecorder(stream, {
         mimeType: recorderMime,
         videoBitsPerSecond: bitrate
@@ -739,17 +760,12 @@
       };
 
       const stopPromise = new Promise((resolve) => {
-        recorder.onstop = () => setTimeout(resolve, 120);
+        recorder.onstop = resolve;
       });
 
-      exportStatus.textContent = `Recording 10s video (${W}×${H} @ 15fps)...`;
-      recorder.start(1000);
+      exportStatus.textContent = `Recording 10s (${totalFrames} frames @ ${W}×${H})...`;
+      recorder.start(500);
       await bgVideoPreview.play().catch(() => {});
-
-      const startTime = performance.now();
-      let lastDrawTime = 0;
-      const frameGap = 1000 / fps;
-      let stopped = false;
 
       function drawFrame() {
         const srcDuration = bgVideoPreview.duration;
@@ -852,42 +868,42 @@
           ctx.fillText(WATERMARK_TEXT, 0, 0);
           ctx.restore();
         }
+
+        if (videoTrack && typeof videoTrack.requestFrame === 'function') {
+          videoTrack.requestFrame();
+        }
       }
 
-      function loop(now) {
-        if (stopped) return;
-        const elapsed = (now - startTime) / 1000;
-
-        if (elapsed >= TARGET_DURATION_SEC) {
-          stopped = true;
-          try {
-            if (recorder.state === 'recording') {
-              recorder.requestData();
-              recorder.stop();
-            }
-          } catch (_) {}
-          return;
-        }
-
-        if (now - lastDrawTime >= frameGap * 0.9) {
-          lastDrawTime = now;
-          drawFrame();
-          downloadBtn.textContent = `Recording... ${Math.max(1, Math.ceil(TARGET_DURATION_SEC - elapsed))}s`;
-        }
-
-        requestAnimationFrame(loop);
+      for (let frame = 0; frame < totalFrames; frame++) {
+        drawFrame();
+        const remainingSec = Math.max(1, Math.ceil((totalFrames - frame) / fps));
+        downloadBtn.textContent = `Recording... ${remainingSec}s`;
+        await new Promise((r) => setTimeout(r, frameIntervalMs));
       }
 
-      drawFrame();
-      requestAnimationFrame(loop);
+      try {
+        if (recorder.state === 'recording') {
+          recorder.requestData();
+          recorder.stop();
+        }
+      } catch (_) {}
+
       await stopPromise;
+      try {
+        if (videoTrack) videoTrack.stop();
+      } catch (_) {}
 
       const totalBytes = chunks.reduce((sum, c) => sum + c.size, 0);
       if (totalBytes > 0) {
         const cleanMime = recorder.mimeType || recorderMime;
         const isMp4 = cleanMime.includes('mp4');
+        let outBlob = new Blob(chunks, { type: cleanMime });
+
+        if (!isMp4) {
+          outBlob = await injectWebmDuration(outBlob, TARGET_DURATION_SEC * 1000);
+        }
+
         const ext = isMp4 ? 'mp4' : 'webm';
-        const outBlob = new Blob(chunks, { type: cleanMime });
         const url = URL.createObjectURL(outBlob);
         const a = document.createElement('a');
         document.body.appendChild(a);
@@ -898,10 +914,10 @@
         setTimeout(() => {
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
-        }, 1500);
-        exportStatus.textContent = `Saved ${W}×${H} 10s .${ext.toUpperCase()} (${(outBlob.size / (1024 * 1024)).toFixed(2)} MB). Note: Some galleries/apps only accept standard MP4.`;
+        }, 2000);
+        exportStatus.textContent = `Saved 10s .${ext.toUpperCase()} (${(outBlob.size / (1024 * 1024)).toFixed(2)} MB).`;
       } else {
-        exportStatus.textContent = 'Video recording produced 0 bytes in this browser.';
+        exportStatus.textContent = 'Recording failed (0 bytes). Check browser permissions/codec.';
       }
 
       bgVideoPreview.loop = true;
