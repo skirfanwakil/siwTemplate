@@ -401,8 +401,17 @@
       </select>
     </div>
 
+    <div class="control-group">
+      <label for="resolutionSelect">5. Export Resolution & Quality</label>
+      <select id="resolutionSelect">
+        <option value="540p" selected>540×960 — Light & Fast (15fps)</option>
+        <option value="720p">720×1280 — HD Standard (30fps)</option>
+        <option value="1080p">1080×1920 — Full HD Reel (30fps)</option>
+      </select>
+    </div>
+
     <button class="btn-download" id="downloadBtn">Export 10s MP4</button>
-    <span class="hint" id="exportStatus">Light 540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s).</span>
+    <span class="hint" id="exportStatus">540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s).</span>
   </div>
 
   <!-- Live Preview Canvas (Right) -->
@@ -443,6 +452,12 @@
     const TARGET_DURATION_SEC = 10;
     const CARD_BG_70 = 'rgba(235, 238, 242, 0.70)';
 
+    const RESOLUTION_PRESETS = {
+      '540p':  { scale: 1.5, fps: 15, bitrate: 2_500_000, label: '540×960 @ 15fps' },
+      '720p':  { scale: 2.0, fps: 30, bitrate: 4_500_000, label: '720×1280 @ 30fps' },
+      '1080p': { scale: 3.0, fps: 30, bitrate: 8_000_000, label: '1080×1920 @ 30fps' }
+    };
+
     const otherPfpInput = document.getElementById('otherPfpInput');
     const pfpPreview = document.getElementById('pfpPreview');
     const pfpStatus = document.getElementById('pfpStatus');
@@ -457,6 +472,7 @@
     const referenceInput = document.getElementById('referenceInput');
     const referencePreview = document.getElementById('referencePreview');
     const textStyleSelect = document.getElementById('textStyleSelect');
+    const resolutionSelect = document.getElementById('resolutionSelect');
     const quoteCard = document.getElementById('quoteCard');
     const downloadBtn = document.getElementById('downloadBtn');
     const exportStatus = document.getElementById('exportStatus');
@@ -548,6 +564,11 @@
       if (mode === 'thick-dark') quoteCard.classList.add('thick-dark');
     });
 
+    resolutionSelect.addEventListener('change', (e) => {
+      const preset = RESOLUTION_PRESETS[e.target.value] || RESOLUTION_PRESETS['540p'];
+      exportStatus.textContent = `${preset.label} MP4 export (10s fixed: trims >10s, loops <10s).`;
+    });
+
     function getExactDomLines(element) {
       const textNode = element.firstChild;
       if (!textNode || textNode.nodeType !== Node.TEXT_NODE) {
@@ -632,6 +653,13 @@
 
       downloadBtn.disabled = true;
 
+      const selectedResKey = resolutionSelect.value;
+      const preset = RESOLUTION_PRESETS[selectedResKey] || RESOLUTION_PRESETS['540p'];
+      const SCALE = preset.scale;
+      const fps = preset.fps;
+      const W = Math.round(360 * SCALE);
+      const H = Math.round(640 * SCALE);
+
       const quoteLines = getExactDomLines(quotePreview);
       const activeUsername = usernamePreview.textContent;
       const showWatermark = shouldShowWatermark();
@@ -639,13 +667,8 @@
       const isThickMode = (textMode === 'thick-bright' || textMode === 'thick-dark');
       const bodyWeight = isThickMode ? 800 : 700;
       const usernameWeight = isThickMode ? 900 : 800;
-      const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * 1.5;
+      const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * SCALE;
       const refText = referenceInput.value.trim();
-
-      // SCALE = 1.5 (540x960) and 15fps keep browser encoding light and responsive
-      const SCALE = 1.5;
-      const W = Math.round(360 * SCALE);
-      const H = Math.round(640 * SCALE);
 
       const offCanvas = document.createElement('canvas');
       offCanvas.width = W;
@@ -671,8 +694,8 @@
       const uColor = isThickMode ? '#000000' : '#050505';
       const textStartY = avatarY + headerH + gapHeaderText;
 
-      const vw = bgVideoPreview.videoWidth || 540;
-      const vh = bgVideoPreview.videoHeight || 960;
+      const vw = bgVideoPreview.videoWidth || W;
+      const vh = bgVideoPreview.videoHeight || H;
       const videoRatio = vw / vh;
       const canvasRatio = W / H;
       let sx = 0, sy = 0, sWidth = vw, sHeight = vh;
@@ -697,11 +720,10 @@
         setTimeout(res, 200);
       });
 
-      const fps = 15;
       const stream = offCanvas.captureStream(fps);
       const recorder = new MediaRecorder(stream, {
         mimeType: mp4Mime,
-        videoBitsPerSecond: 2_500_000
+        videoBitsPerSecond: preset.bitrate
       });
 
       const chunks = [];
@@ -713,7 +735,7 @@
         recorder.onstop = resolve;
       });
 
-      exportStatus.textContent = 'Recording light 10s MP4 (540×960 @ 15fps)...';
+      exportStatus.textContent = `Recording 10s MP4 (${preset.label})...`;
       recorder.start();
       await bgVideoPreview.play().catch(() => {});
 
@@ -858,13 +880,13 @@
         document.body.appendChild(a);
         a.style.display = 'none';
         a.href = url;
-        a.download = `${activeUsername}-10s-reel.mp4`;
+        a.download = `${activeUsername}-${selectedResKey}-10s-reel.mp4`;
         a.click();
         setTimeout(() => {
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
         }, 1500);
-        exportStatus.textContent = `Saved 10s MP4 (${(mp4Blob.size / (1024 * 1024)).toFixed(2)} MB)!`;
+        exportStatus.textContent = `Saved ${preset.label} MP4 (${(mp4Blob.size / (1024 * 1024)).toFixed(2)} MB)!`;
       } else {
         exportStatus.textContent = 'MP4 recording produced 0 bytes in this browser.';
       }
