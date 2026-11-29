@@ -714,7 +714,7 @@
       });
 
       exportStatus.textContent = 'Recording 10s MP4 reel...';
-      recorder.start();
+      recorder.start(1000);
       await bgVideoPreview.play().catch(() => {});
 
       const startTime = performance.now();
@@ -832,8 +832,12 @@
         if (elapsed >= TARGET_DURATION_SEC) {
           stopped = true;
           try {
-            if (recorder.state !== 'inactive') recorder.stop();
+            if (recorder.state !== 'inactive') {
+              recorder.requestData();
+              recorder.stop();
+            }
           } catch (_) {}
+          stream.getTracks().forEach((track) => track.stop());
           return;
         }
 
@@ -849,6 +853,7 @@
       drawFrame();
       requestAnimationFrame(loop);
       await stopPromise;
+      stream.getTracks().forEach((track) => track.stop());
 
       const totalBytes = chunks.reduce((sum, c) => sum + c.size, 0);
       if (totalBytes > 0) {
