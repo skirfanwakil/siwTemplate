@@ -410,8 +410,8 @@
       </select>
     </div>
 
-    <button class="btn-download" id="downloadBtn">Export 10s Reel (540×960)</button>
-    <span class="hint" id="exportStatus">540×960 @ 15fps fixed-duration export (10s).</span>
+    <button class="btn-download" id="downloadBtn">Export 10s MP4 (540×960)</button>
+    <span class="hint" id="exportStatus">540×960 @ 15fps standard H.264 MP4 export via ffmpeg.wasm (10s).</span>
   </div>
 
   <!-- Live Preview Canvas (Right) -->
@@ -445,7 +445,10 @@
     <div class="template-watermark" id="templateWatermark">created using skirfanwakil templates</div>
   </div>
 
-  <script>
+  <script type="module">
+    import { FFmpeg } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js';
+    import { fetchFile, toBlobURL } from 'https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js';
+
     const DEFAULT_USERNAME = 'skirfanwakil';
     const DEFAULT_PFP = 'skirfanwakil.png';
     const WATERMARK_TEXT = 'created using skirfanwakil templates';
@@ -472,6 +475,7 @@
     const exportStatus = document.getElementById('exportStatus');
 
     let usingCustomPfp = false;
+    let ffmpegInstance = null;
 
     function getSelectedResolution() {
       const scale = parseFloat(resolutionSelect.value) || 1.5;
@@ -486,9 +490,9 @@
     function syncExportLabel() {
       if (downloadBtn.disabled) return;
       const { width, height, scale } = getSelectedResolution();
-      downloadBtn.textContent = `Export 10s Reel (${width}×${height})`;
+      downloadBtn.textContent = `Export 10s MP4 (${width}×${height})`;
       const modeHint = scale <= 1.5 ? 'Light / Fast' : scale <= 2 ? 'HD' : 'Full HD';
-      exportStatus.textContent = `${width}×${height} (${modeHint}) @ 15fps fixed 10s export.`;
+      exportStatus.textContent = `${width}×${height} (${modeHint}) @ 15fps H.264 MP4 via ffmpeg.wasm (10s).`;
     }
 
     resolutionSelect.addEventListener('change', syncExportLabel);
@@ -616,39 +620,21 @@
       return lines;
     }
 
-    function pickSupportedMimeType() {
+    function pickRecorderMimeType() {
       if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
         return null;
       }
       const candidates = [
         'video/webm;codecs=vp8',
         'video/webm;codecs=vp9',
-        'video/webm',
-        'video/mp4;codecs=avc1.42E01E',
-        'video/mp4'
+        'video/webm'
       ];
       for (const mime of candidates) {
         if (MediaRecorder.isTypeSupported(mime)) {
           return mime;
         }
       }
-      return null;
-    }
-
-    // Injects an 8-byte IEEE 754 double Duration element into WebM Segment Info so gallery/players show real duration instead of 00:00
-    async function injectWebmDuration(blob, durationMs) {
-      const buffer = await blob.arrayBuffer();
-      const bytes = new Uint8Array(buffer);
-
-      // EBML element ID for Duration is 0x44 0x89
-      for (let i = 0; i < bytes.length - 10; i++) {
-        if (bytes[i] === 0x44 && bytes[i + 1] === 0x89 && bytes[i + 2] === 0x88) {
-          const view = new DataView(buffer);
-          view.setFloat64(i + 3, durationMs, false);
-          return new Blob([buffer], { type: blob.type || 'video/webm' });
-        }
-      }
-      return blob;
+      return '';
     }
 
     async function loadCanvasSafeAvatar(imgElement) {
@@ -656,6 +642,23 @@
         return null;
       }
       return imgElement;
+    }
+
+    async function ensureFFmpegLoaded() {
+      if (ffmpegInstance && ffmpegInstance.loaded) {
+        return ffmpegInstance;
+      }
+      exportStatus.textContent = 'Loading ffmpeg.wasm engine (first time may take a few seconds)...';
+      downloadBtn.textContent = 'Loading FFmpeg...';
+
+      const ffmpeg = new FFmpeg();
+      const baseURL = 'https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm';
+      await ffmpeg.load({
+        coreURL: await toBlobURL(`${baseURL}/ffmpeg-core.js`, 'text/javascript'),
+        wasmURL: await toBlobURL(`${baseURL}/ffmpeg-core.wasm`, 'application/wasm')
+      });
+      ffmpegInstance = ffmpeg;
+      return ffmpegInstance;
     }
 
     downloadBtn.addEventListener('click', async () => {
@@ -671,259 +674,273 @@
         });
       }
 
-      const recorderMime = pickSupportedMimeType();
-      if (!recorderMime || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
-        exportStatus.textContent = 'This browser does not support video recording. Try latest Chrome/Edge.';
+      const recorderMime = pickRecorderMimeType();
+      if (recorderMime === null || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
+        exportStatus.textContent = 'This browser does not support canvas video recording. Try latest Chrome/Edge.';
         return;
       }
 
       downloadBtn.disabled = true;
 
-      const quoteLines = getExactDomLines(quotePreview);
-      const activeUsername = usernamePreview.textContent;
-      const showWatermark = shouldShowWatermark();
-      const textMode = textStyleSelect.value;
-      const isThickMode = (textMode === 'thick-bright' || textMode === 'thick-dark');
-      const bodyWeight = isThickMode ? 800 : 700;
-      const usernameWeight = isThickMode ? 900 : 800;
-      const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * 1.5;
-      const refText = referenceInput.value.trim();
+      try {
+        const ffmpeg = await ensureFFmpegLoaded();
 
-      const { scale: SCALE, width: W, height: H, bitrate } = getSelectedResolution();
+        const quoteLines = getExactDomLines(quotePreview);
+        const activeUsername = usernamePreview.textContent;
+        const showWatermark = shouldShowWatermark();
+        const textMode = textStyleSelect.value;
+        const isThickMode = (textMode === 'thick-bright' || textMode === 'thick-dark');
+        const bodyWeight = isThickMode ? 800 : 700;
+        const usernameWeight = isThickMode ? 900 : 800;
+        const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * 1.5;
+        const refText = referenceInput.value.trim();
 
-      const offCanvas = document.createElement('canvas');
-      offCanvas.width = W;
-      offCanvas.height = H;
-      const ctx = offCanvas.getContext('2d', { alpha: false });
+        const { scale: SCALE, width: W, height: H, bitrate } = getSelectedResolution();
 
-      const pfpImg = await loadCanvasSafeAvatar(pfpPreview);
+        const offCanvas = document.createElement('canvas');
+        offCanvas.width = W;
+        offCanvas.height = H;
+        const ctx = offCanvas.getContext('2d', { alpha: false });
 
-      const cardW = W * 0.82;
-      const cardX = (W - cardW) / 2;
-      const cardY = H * 0.19;
-      const padX = 14 * SCALE;
-      const padY = 12 * SCALE;
-      const lineHeight = 10.5 * 1.45 * SCALE;
-      const headerH = 24 * SCALE;
-      const gapHeaderText = 4 * SCALE;
-      const cardH = padY + headerH + gapHeaderText + (quoteLines.length * lineHeight) + padY;
+        const pfpImg = await loadCanvasSafeAvatar(pfpPreview);
 
-      const avatarSize = 24 * SCALE;
-      const avatarX = cardX + padX - (4 * SCALE);
-      const avatarY = cardY + padY;
-      const usernameX = avatarX + avatarSize + (2 * SCALE);
-      const uColor = isThickMode ? '#000000' : '#050505';
-      const textStartY = avatarY + headerH + gapHeaderText;
+        const cardW = W * 0.82;
+        const cardX = (W - cardW) / 2;
+        const cardY = H * 0.19;
+        const padX = 14 * SCALE;
+        const padY = 12 * SCALE;
+        const lineHeight = 10.5 * 1.45 * SCALE;
+        const headerH = 24 * SCALE;
+        const gapHeaderText = 4 * SCALE;
+        const cardH = padY + headerH + gapHeaderText + (quoteLines.length * lineHeight) + padY;
 
-      const vw = bgVideoPreview.videoWidth || W;
-      const vh = bgVideoPreview.videoHeight || H;
-      const videoRatio = vw / vh;
-      const canvasRatio = W / H;
-      let sx = 0, sy = 0, sWidth = vw, sHeight = vh;
-      if (videoRatio > canvasRatio) {
-        sWidth = vh * canvasRatio;
-        sx = (vw - sWidth) / 2;
-      } else {
-        sHeight = vw / canvasRatio;
-        sy = (vh - sHeight) / 2;
-      }
+        const avatarSize = 24 * SCALE;
+        const avatarX = cardX + padX - (4 * SCALE);
+        const avatarY = cardY + padY;
+        const usernameX = avatarX + avatarSize + (2 * SCALE);
+        const uColor = isThickMode ? '#000000' : '#050505';
+        const textStartY = avatarY + headerH + gapHeaderText;
 
-      bgVideoPreview.pause();
-      bgVideoPreview.loop = true;
-      bgVideoPreview.muted = true;
-      try { bgVideoPreview.currentTime = 0; } catch (_) {}
-      await new Promise((res) => {
-        const onSeeked = () => {
-          bgVideoPreview.removeEventListener('seeked', onSeeked);
-          res();
+        const vw = bgVideoPreview.videoWidth || W;
+        const vh = bgVideoPreview.videoHeight || H;
+        const videoRatio = vw / vh;
+        const canvasRatio = W / H;
+        let sx = 0, sy = 0, sWidth = vw, sHeight = vh;
+        if (videoRatio > canvasRatio) {
+          sWidth = vh * canvasRatio;
+          sx = (vw - sWidth) / 2;
+        } else {
+          sHeight = vw / canvasRatio;
+          sy = (vh - sHeight) / 2;
+        }
+
+        bgVideoPreview.pause();
+        bgVideoPreview.loop = true;
+        bgVideoPreview.muted = true;
+        try { bgVideoPreview.currentTime = 0; } catch (_) {}
+        await new Promise((res) => {
+          const onSeeked = () => {
+            bgVideoPreview.removeEventListener('seeked', onSeeked);
+            res();
+          };
+          bgVideoPreview.addEventListener('seeked', onSeeked);
+          setTimeout(res, 200);
+        });
+
+        const fps = 15;
+        const totalFrames = TARGET_DURATION_SEC * fps;
+        const frameIntervalMs = 1000 / fps;
+
+        const stream = offCanvas.captureStream();
+        const videoTrack = stream.getVideoTracks()[0];
+
+        const recorderOptions = { videoBitsPerSecond: bitrate };
+        if (recorderMime) recorderOptions.mimeType = recorderMime;
+
+        const recorder = new MediaRecorder(stream, recorderOptions);
+        const chunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
         };
-        bgVideoPreview.addEventListener('seeked', onSeeked);
-        setTimeout(res, 200);
-      });
 
-      const fps = 15;
-      const totalFrames = TARGET_DURATION_SEC * fps;
-      const frameIntervalMs = 1000 / fps;
+        const stopPromise = new Promise((resolve) => {
+          recorder.onstop = () => setTimeout(resolve, 120);
+        });
 
-      // Capture stream without fixed-fps argument so each frame is pushed cleanly when drawn
-      const stream = offCanvas.captureStream();
-      const videoTrack = stream.getVideoTracks()[0];
+        exportStatus.textContent = `Step 1/2: Recording ${W}×${H} frames...`;
+        recorder.start(500);
+        await bgVideoPreview.play().catch(() => {});
 
-      const recorder = new MediaRecorder(stream, {
-        mimeType: recorderMime,
-        videoBitsPerSecond: bitrate
-      });
-
-      const chunks = [];
-      recorder.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) chunks.push(e.data);
-      };
-
-      const stopPromise = new Promise((resolve) => {
-        recorder.onstop = resolve;
-      });
-
-      exportStatus.textContent = `Recording 10s (${totalFrames} frames @ ${W}×${H})...`;
-      recorder.start(500);
-      await bgVideoPreview.play().catch(() => {});
-
-      function drawFrame() {
-        const srcDuration = bgVideoPreview.duration;
-        if (Number.isFinite(srcDuration) && srcDuration > 0 && bgVideoPreview.currentTime >= srcDuration - 0.04) {
-          try { bgVideoPreview.currentTime = 0; } catch (_) {}
-        }
-
-        if (bgVideoPreview.readyState >= 2) {
-          ctx.drawImage(bgVideoPreview, sx, sy, sWidth, sHeight, 0, 0, W, H);
-        } else {
-          ctx.fillStyle = '#141920';
-          ctx.fillRect(0, 0, W, H);
-        }
-
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
-        ctx.fillRect(0, 0, W, H);
-
-        // 70% opacity quote card
-        ctx.fillStyle = CARD_BG_70;
-        ctx.beginPath();
-        ctx.roundRect(cardX, cardY, cardW, cardH, 2 * SCALE);
-        ctx.fill();
-
-        // 1:1 Circular PFP
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2);
-        ctx.clip();
-
-        if (pfpImg) {
-          const imgRatio = pfpImg.naturalWidth / pfpImg.naturalHeight;
-          let drawW = avatarSize;
-          let drawH = avatarSize;
-          let drawX = avatarX;
-          let drawY = avatarY;
-
-          if (imgRatio > 1) {
-            drawW = avatarSize * imgRatio;
-            drawX = avatarX - (drawW - avatarSize) / 2;
-          } else {
-            drawH = avatarSize / imgRatio;
-            drawY = avatarY - (drawH - avatarSize) / 2;
+        function drawFrame() {
+          const srcDuration = bgVideoPreview.duration;
+          if (Number.isFinite(srcDuration) && srcDuration > 0 && bgVideoPreview.currentTime >= srcDuration - 0.04) {
+            try { bgVideoPreview.currentTime = 0; } catch (_) {}
           }
-          ctx.drawImage(pfpImg, drawX, drawY, drawW, drawH);
-        } else {
-          ctx.fillStyle = '#141414';
-          ctx.fillRect(avatarX, avatarY, avatarSize, avatarSize);
-        }
-        ctx.restore();
 
-        // Username
-        ctx.font = `${usernameWeight} ${13.5 * SCALE}px 'Space Grotesk', sans-serif`;
-        ctx.textBaseline = 'middle';
-        ctx.textAlign = 'left';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = usernameStrokeWidth;
-        ctx.strokeStyle = uColor;
-        ctx.strokeText(activeUsername, usernameX, avatarY + avatarSize / 2);
-        ctx.fillStyle = uColor;
-        ctx.fillText(activeUsername, usernameX, avatarY + avatarSize / 2);
+          if (bgVideoPreview.readyState >= 2) {
+            ctx.drawImage(bgVideoPreview, sx, sy, sWidth, sHeight, 0, 0, W, H);
+          } else {
+            ctx.fillStyle = '#141920';
+            ctx.fillRect(0, 0, W, H);
+          }
 
-        // Quote text
-        ctx.font = `${bodyWeight} ${10.5 * SCALE}px Inter, sans-serif`;
-        ctx.textBaseline = 'top';
-        ctx.textAlign = 'left';
-        ctx.fillStyle = bodyWeight === 800 ? '#000000' : '#080808';
-        for (let i = 0; i < quoteLines.length; i++) {
-          ctx.fillText(quoteLines[i], cardX + padX, textStartY + i * lineHeight);
-        }
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+          ctx.fillRect(0, 0, W, H);
 
-        // Reference text
-        if (refText !== '') {
-          const refY = cardY + cardH + (5 * SCALE);
-          ctx.font = `700 ${10.5 * SCALE}px Inter, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'top';
-          ctx.lineJoin = 'round';
-          ctx.lineWidth = 2.6 * SCALE;
-          ctx.strokeStyle = '#000000';
-          ctx.strokeText(refText, W / 2, refY);
-          ctx.fillStyle = '#ffffff';
-          ctx.fillText(refText, W / 2, refY);
-        }
+          ctx.fillStyle = CARD_BG_70;
+          ctx.beginPath();
+          ctx.roundRect(cardX, cardY, cardW, cardH, 2 * SCALE);
+          ctx.fill();
 
-        // Flush left-edge vertical watermark
-        if (showWatermark) {
-          const wmX = 2.5 * SCALE;
-          const wmY = H / 2;
           ctx.save();
-          ctx.translate(wmX, wmY);
-          ctx.rotate(Math.PI / 2);
-          ctx.font = `600 ${9 * SCALE}px Inter, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'top';
-          ctx.lineJoin = 'miter';
-          ctx.lineWidth = 2 * SCALE;
-          ctx.strokeStyle = '#000000';
-          ctx.strokeText(WATERMARK_TEXT, 0, 0);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.50)';
-          ctx.fillText(WATERMARK_TEXT, 0, 0);
+          ctx.beginPath();
+          ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2);
+          ctx.clip();
+
+          if (pfpImg) {
+            const imgRatio = pfpImg.naturalWidth / pfpImg.naturalHeight;
+            let drawW = avatarSize;
+            let drawH = avatarSize;
+            let drawX = avatarX;
+            let drawY = avatarY;
+
+            if (imgRatio > 1) {
+              drawW = avatarSize * imgRatio;
+              drawX = avatarX - (drawW - avatarSize) / 2;
+            } else {
+              drawH = avatarSize / imgRatio;
+              drawY = avatarY - (drawH - avatarSize) / 2;
+            }
+            ctx.drawImage(pfpImg, drawX, drawY, drawW, drawH);
+          } else {
+            ctx.fillStyle = '#141414';
+            ctx.fillRect(avatarX, avatarY, avatarSize, avatarSize);
+          }
           ctx.restore();
+
+          ctx.font = `${usernameWeight} ${13.5 * SCALE}px 'Space Grotesk', sans-serif`;
+          ctx.textBaseline = 'middle';
+          ctx.textAlign = 'left';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = usernameStrokeWidth;
+          ctx.strokeStyle = uColor;
+          ctx.strokeText(activeUsername, usernameX, avatarY + avatarSize / 2);
+          ctx.fillStyle = uColor;
+          ctx.fillText(activeUsername, usernameX, avatarY + avatarSize / 2);
+
+          ctx.font = `${bodyWeight} ${10.5 * SCALE}px Inter, sans-serif`;
+          ctx.textBaseline = 'top';
+          ctx.textAlign = 'left';
+          ctx.fillStyle = bodyWeight === 800 ? '#000000' : '#080808';
+          for (let i = 0; i < quoteLines.length; i++) {
+            ctx.fillText(quoteLines[i], cardX + padX, textStartY + i * lineHeight);
+          }
+
+          if (refText !== '') {
+            const refY = cardY + cardH + (5 * SCALE);
+            ctx.font = `700 ${10.5 * SCALE}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.lineJoin = 'round';
+            ctx.lineWidth = 2.6 * SCALE;
+            ctx.strokeStyle = '#000000';
+            ctx.strokeText(refText, W / 2, refY);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(refText, W / 2, refY);
+          }
+
+          if (showWatermark) {
+            const wmX = 2.5 * SCALE;
+            const wmY = H / 2;
+            ctx.save();
+            ctx.translate(wmX, wmY);
+            ctx.rotate(Math.PI / 2);
+            ctx.font = `600 ${9 * SCALE}px Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            ctx.lineJoin = 'miter';
+            ctx.lineWidth = 2 * SCALE;
+            ctx.strokeStyle = '#000000';
+            ctx.strokeText(WATERMARK_TEXT, 0, 0);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.50)';
+            ctx.fillText(WATERMARK_TEXT, 0, 0);
+            ctx.restore();
+          }
+
+          if (videoTrack && typeof videoTrack.requestFrame === 'function') {
+            videoTrack.requestFrame();
+          }
         }
 
-        if (videoTrack && typeof videoTrack.requestFrame === 'function') {
-          videoTrack.requestFrame();
-        }
-      }
-
-      for (let frame = 0; frame < totalFrames; frame++) {
-        drawFrame();
-        const remainingSec = Math.max(1, Math.ceil((totalFrames - frame) / fps));
-        downloadBtn.textContent = `Recording... ${remainingSec}s`;
-        await new Promise((r) => setTimeout(r, frameIntervalMs));
-      }
-
-      try {
-        if (recorder.state === 'recording') {
-          recorder.requestData();
-          recorder.stop();
-        }
-      } catch (_) {}
-
-      await stopPromise;
-      try {
-        if (videoTrack) videoTrack.stop();
-      } catch (_) {}
-
-      const totalBytes = chunks.reduce((sum, c) => sum + c.size, 0);
-      if (totalBytes > 0) {
-        const cleanMime = recorder.mimeType || recorderMime;
-        const isMp4 = cleanMime.includes('mp4');
-        let outBlob = new Blob(chunks, { type: cleanMime });
-
-        if (!isMp4) {
-          outBlob = await injectWebmDuration(outBlob, TARGET_DURATION_SEC * 1000);
+        for (let frame = 0; frame < totalFrames; frame++) {
+          drawFrame();
+          const remainingSec = Math.max(1, Math.ceil((totalFrames - frame) / fps));
+          downloadBtn.textContent = `Recording... ${remainingSec}s`;
+          await new Promise((r) => setTimeout(r, frameIntervalMs));
         }
 
-        const ext = isMp4 ? 'mp4' : 'webm';
-        const url = URL.createObjectURL(outBlob);
+        try {
+          if (recorder.state === 'recording') {
+            recorder.requestData();
+            recorder.stop();
+          }
+        } catch (_) {}
+
+        await stopPromise;
+        try {
+          if (videoTrack) videoTrack.stop();
+        } catch (_) {}
+
+        const rawBlob = new Blob(chunks, { type: recorder.mimeType || recorderMime || 'video/webm' });
+        if (rawBlob.size === 0) {
+          exportStatus.textContent = 'Recording produced 0 bytes.';
+          return;
+        }
+
+        exportStatus.textContent = 'Step 2/2: Encoding standard H.264 MP4...';
+        downloadBtn.textContent = 'Encoding MP4...';
+
+        await ffmpeg.writeFile('input.webm', await fetchFile(rawBlob));
+        await ffmpeg.exec([
+          '-i', 'input.webm',
+          '-t', String(TARGET_DURATION_SEC),
+          '-r', String(fps),
+          '-c:v', 'libx264',
+          '-preset', 'ultrafast',
+          '-crf', '22',
+          '-pix_fmt', 'yuv420p',
+          '-movflags', '+faststart',
+          'output.mp4'
+        ]);
+
+        const mp4Data = await ffmpeg.readFile('output.mp4');
+        const mp4Blob = new Blob([mp4Data.buffer], { type: 'video/mp4' });
+
+        try { await ffmpeg.deleteFile('input.webm'); } catch (_) {}
+        try { await ffmpeg.deleteFile('output.mp4'); } catch (_) {}
+
+        const url = URL.createObjectURL(mp4Blob);
         const a = document.createElement('a');
         document.body.appendChild(a);
         a.style.display = 'none';
         a.href = url;
-        a.download = `${activeUsername}-${W}x${H}-10s-reel.${ext}`;
+        a.download = `${activeUsername}-${W}x${H}-10s-reel.mp4`;
         a.click();
         setTimeout(() => {
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
         }, 2000);
-        exportStatus.textContent = `Saved 10s .${ext.toUpperCase()} (${(outBlob.size / (1024 * 1024)).toFixed(2)} MB).`;
-      } else {
-        exportStatus.textContent = 'Recording failed (0 bytes). Check browser permissions/codec.';
-      }
 
-      bgVideoPreview.loop = true;
-      bgVideoPreview.play().catch(() => {});
-      downloadBtn.disabled = false;
-      syncExportLabel();
+        exportStatus.textContent = `Saved standard 10s MP4 (${(mp4Blob.size / (1024 * 1024)).toFixed(2)} MB)!`;
+      } catch (err) {
+        console.error(err);
+        exportStatus.textContent = `MP4 conversion error: ${err && err.message ? err.message : 'Failed to load/run ffmpeg.wasm'}`;
+      } finally {
+        bgVideoPreview.loop = true;
+        bgVideoPreview.play().catch(() => {});
+        downloadBtn.disabled = false;
+        syncExportLabel();
+      }
     });
   </script>
 
