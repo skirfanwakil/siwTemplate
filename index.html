@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quote Reel Generator — skirfanwakil</title>
+  <title>Quote Reel Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     * {
@@ -364,16 +364,16 @@
 
     <div class="control-group">
       <div class="row-inline">
-        <label for="otherPfpInput">Other PFP (Optional)</label>
-        <button type="button" class="btn-mini" id="resetProfileBtn">Reset skirfanwakil.png</button>
+        <label for="otherPfpInput">Profile Picture (Optional)</label>
+        <button type="button" class="btn-mini" id="resetProfileBtn">Reset Default</button>
       </div>
       <input type="file" id="otherPfpInput" accept="image/*" />
-      <span class="hint" id="pfpStatus">Default PFP: <b>skirfanwakil.png</b> (1:1). Upload only when using another PFP.</span>
+      <span class="hint" id="pfpStatus">Uses default 1:1 profile image unless you upload a custom picture.</span>
     </div>
 
     <div class="control-group">
-      <label for="customUsernameInput">Username (Default: skirfanwakil)</label>
-      <input type="text" id="customUsernameInput" placeholder="skirfanwakil" />
+      <label for="customUsernameInput">Username</label>
+      <input type="text" id="customUsernameInput" placeholder="Enter your username (e.g. yourhandle)" />
     </div>
 
     <div class="control-group">
@@ -383,16 +383,16 @@
 
     <div class="control-group">
       <label for="quoteInput">2. Enter Quote Text</label>
-      <textarea id="quoteInput" placeholder="Write your quote here...">It's strange when someone you once talked to every day slowly becomes someone you don't talk to at all.</textarea>
+      <textarea id="quoteInput" placeholder="Write your quote here...">You all are like books, each one of you with your own story. I may not be a book lover, but something about these stories makes me want to know every chapter.</textarea>
     </div>
 
     <div class="control-group">
-      <label for="referenceInput">3. Enter Reference</label>
-      <input type="text" id="referenceInput" value="This one is written by @skirfanwakil" placeholder="e.g. This one is written by @skirfanwakil" />
+      <label for="referenceInput">3. Enter Reference / Credit</label>
+      <input type="text" id="referenceInput" value="This one is written by @username" placeholder="e.g. This one is written by @username" />
     </div>
 
     <div class="control-group">
-      <label for="textStyleSelect">4. Black Text Style (No Glow)</label>
+      <label for="textStyleSelect">4. Text Style</label>
       <select id="textStyleSelect">
         <option value="default" selected>Default (Bold 700, Bright Video)</option>
         <option value="thick-bright">Thick Black (Extra Bold 800, Bright Video)</option>
@@ -402,7 +402,7 @@
     </div>
 
     <button class="btn-download" id="downloadBtn">Export 10s MP4</button>
-    <span class="hint" id="exportStatus">Light 540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s).</span>
+    <span class="hint" id="exportStatus">Exports a 10s MP4 reel (540×960 @ 15fps; trims &gt;10s, loops &lt;10s).</span>
   </div>
 
   <!-- Live Preview Canvas (Right) -->
@@ -422,15 +422,15 @@
       <div class="quote-card" id="quoteCard">
         <div class="card-header">
           <div class="avatar-wrapper">
-            <img src="skirfanwakil.png" alt="skirfanwakil" id="pfpPreview" />
+            <img src="skirfanwakil.png" alt="Profile avatar" id="pfpPreview" />
           </div>
           <span class="username" id="usernamePreview">skirfanwakil</span>
         </div>
 
-        <p class="quote-text" id="quotePreview">It's strange when someone you once talked to every day slowly becomes someone you don't talk to at all.</p>
+        <p class="quote-text" id="quotePreview">You all are like books, each one of you with your own story. I may not be a book lover, but something about these stories makes me want to know every chapter.</p>
       </div>
 
-      <p class="reference-text" id="referencePreview">This one is written by @skirfanwakil</p>
+      <p class="reference-text" id="referencePreview">This one is written by @username</p>
     </div>
 
     <div class="template-watermark" id="templateWatermark">created using skirfanwakil templates</div>
@@ -478,7 +478,7 @@
     pfpPreview.addEventListener('error', () => {
       if (!usingCustomPfp) {
         pfpPreview.style.display = 'none';
-        pfpStatus.innerHTML = 'Place <b>skirfanwakil.png</b> (1:1) beside this HTML file for default PFP.';
+        pfpStatus.textContent = 'Upload a 1:1 profile image or keep the default setup.';
       }
     });
 
@@ -497,7 +497,7 @@
         usingCustomPfp = true;
         pfpPreview.style.display = 'block';
         pfpPreview.src = event.target.result;
-        pfpStatus.innerHTML = `Using custom PFP: <b>${file.name}</b>`;
+        pfpStatus.textContent = `Selected image: ${file.name}`;
         syncProfileAndWatermark();
       };
       reader.readAsDataURL(file);
@@ -509,7 +509,7 @@
       customUsernameInput.value = '';
       pfpPreview.style.display = 'block';
       pfpPreview.src = DEFAULT_PFP;
-      pfpStatus.innerHTML = 'Default PFP: <b>skirfanwakil.png</b> (1:1). Upload only when using another PFP.';
+      pfpStatus.textContent = 'Uses default 1:1 profile image unless you upload a custom picture.';
       syncProfileAndWatermark();
     });
 
@@ -626,7 +626,7 @@
 
       const mp4Mime = pickMp4MimeType();
       if (!mp4Mime || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
-        exportStatus.textContent = 'This browser does not support native MP4 MediaRecorder export. Try latest Chrome/Edge.';
+        exportStatus.textContent = 'This browser does not support native MP4 recording. Try a recent version of Chrome or Edge.';
         return;
       }
 
@@ -713,7 +713,7 @@
         recorder.onstop = resolve;
       });
 
-      exportStatus.textContent = 'Recording light 10s MP4 (540×960 @ 15fps)...';
+      exportStatus.textContent = 'Recording 10s MP4 reel...';
       recorder.start();
       await bgVideoPreview.play().catch(() => {});
 
@@ -864,7 +864,7 @@
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
         }, 1500);
-        exportStatus.textContent = `Saved 10s MP4 (${(mp4Blob.size / (1024 * 1024)).toFixed(2)} MB)!`;
+        exportStatus.textContent = `Saved 10s MP4 (${(mp4Blob.size / (1024 * 1024)).toFixed(2)} MB).`;
       } else {
         exportStatus.textContent = 'MP4 recording produced 0 bytes in this browser.';
       }
