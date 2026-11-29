@@ -382,24 +382,6 @@
     </div>
 
     <div class="control-group">
-      <div class="row-inline">
-        <label for="audioSourceSelect">Audio Option</label>
-        <button type="button" class="btn-mini" id="togglePreviewAudioBtn">Preview: Muted</button>
-      </div>
-      <select id="audioSourceSelect">
-        <option value="default" selected>Default Audio (vocal.mp3)</option>
-        <option value="video">Background Video Audio</option>
-        <option value="upload">Upload Custom Audio File</option>
-        <option value="none">No Audio (Silent)</option>
-      </select>
-      <span class="hint" id="defaultAudioHint">Default audio: <b>vocal.mp3</b> (place beside this HTML file).</span>
-      <div id="customAudioBox" style="display: none; margin-top: 4px;">
-        <input type="file" id="audioInput" accept="audio/*" />
-        <span class="hint" id="audioStatus">No custom audio file selected.</span>
-      </div>
-    </div>
-
-    <div class="control-group">
       <label for="quoteInput">2. Enter Quote Text</label>
       <textarea id="quoteInput" placeholder="Write your quote here...">It's strange when someone you once talked to every day slowly becomes someone you don't talk to at all.</textarea>
     </div>
@@ -434,7 +416,6 @@
       muted
       playsinline
     ></video>
-    <audio id="bgAudioPreview" src="vocal.mp3" loop preload="auto"></audio>
     <div class="video-dim-layer"></div>
 
     <div class="card-stack" id="cardStack">
@@ -458,7 +439,6 @@
   <script>
     const DEFAULT_USERNAME = 'skirfanwakil';
     const DEFAULT_PFP = 'skirfanwakil.png';
-    const DEFAULT_AUDIO = 'vocal.mp3';
     const WATERMARK_TEXT = 'created using skirfanwakil templates';
     const TARGET_DURATION_SEC = 10;
     const CARD_BG_70 = 'rgba(235, 238, 242, 0.70)';
@@ -472,13 +452,6 @@
     const templateWatermark = document.getElementById('templateWatermark');
     const videoInput = document.getElementById('videoInput');
     const bgVideoPreview = document.getElementById('bgVideoPreview');
-    const audioSourceSelect = document.getElementById('audioSourceSelect');
-    const togglePreviewAudioBtn = document.getElementById('togglePreviewAudioBtn');
-    const defaultAudioHint = document.getElementById('defaultAudioHint');
-    const customAudioBox = document.getElementById('customAudioBox');
-    const audioInput = document.getElementById('audioInput');
-    const audioStatus = document.getElementById('audioStatus');
-    const bgAudioPreview = document.getElementById('bgAudioPreview');
     const quoteInput = document.getElementById('quoteInput');
     const quotePreview = document.getElementById('quotePreview');
     const referenceInput = document.getElementById('referenceInput');
@@ -489,9 +462,6 @@
     const exportStatus = document.getElementById('exportStatus');
 
     let usingCustomPfp = false;
-    let currentVideoUrl = null;
-    let currentCustomAudioUrl = null;
-    let previewAudioEnabled = false;
 
     function shouldShowWatermark() {
       const customUser = customUsernameInput.value.trim();
@@ -504,60 +474,6 @@
       usernamePreview.textContent = customUser !== '' ? customUser : DEFAULT_USERNAME;
       templateWatermark.classList.toggle('visible', shouldShowWatermark());
     }
-
-    function getActiveAudioElementForMode(mode) {
-      if (mode === 'default') {
-        if (bgAudioPreview.getAttribute('src') !== DEFAULT_AUDIO) {
-          bgAudioPreview.src = DEFAULT_AUDIO;
-          bgAudioPreview.load();
-        }
-        return bgAudioPreview;
-      }
-      if (mode === 'upload') {
-        return currentCustomAudioUrl ? bgAudioPreview : null;
-      }
-      if (mode === 'video') {
-        return bgVideoPreview;
-      }
-      return null;
-    }
-
-    async function syncPreviewAudio() {
-      const mode = audioSourceSelect.value;
-      customAudioBox.style.display = mode === 'upload' ? 'block' : 'none';
-      togglePreviewAudioBtn.textContent = previewAudioEnabled ? 'Preview: Sound On' : 'Preview: Muted';
-
-      if (!previewAudioEnabled || mode === 'none') {
-        bgVideoPreview.muted = true;
-        bgAudioPreview.pause();
-        return;
-      }
-
-      if (mode === 'video') {
-        bgAudioPreview.pause();
-        bgVideoPreview.muted = false;
-        await bgVideoPreview.play().catch(() => {});
-      } else if (mode === 'default' || mode === 'upload') {
-        bgVideoPreview.muted = true;
-        const audioEl = getActiveAudioElementForMode(mode);
-        if (audioEl && audioEl.getAttribute('src')) {
-          audioEl.currentTime = 0;
-          await audioEl.play().catch(() => {});
-        }
-      }
-    }
-
-    bgAudioPreview.addEventListener('error', () => {
-      if (audioSourceSelect.value === 'default' && !currentCustomAudioUrl) {
-        defaultAudioHint.innerHTML = 'Place <b>vocal.mp3</b> beside this HTML file for default audio.';
-      }
-    });
-
-    bgAudioPreview.addEventListener('loadeddata', () => {
-      if (audioSourceSelect.value === 'default' && !currentCustomAudioUrl) {
-        defaultAudioHint.innerHTML = 'Default audio: <b>vocal.mp3</b> ready.';
-      }
-    });
 
     pfpPreview.addEventListener('error', () => {
       if (!usingCustomPfp) {
@@ -597,6 +513,7 @@
       syncProfileAndWatermark();
     });
 
+    let currentVideoUrl = null;
     videoInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -606,29 +523,6 @@
       bgVideoPreview.src = currentVideoUrl;
       bgVideoPreview.load();
       bgVideoPreview.play().catch(() => {});
-    });
-
-    audioSourceSelect.addEventListener('change', () => {
-      syncPreviewAudio();
-    });
-
-    togglePreviewAudioBtn.addEventListener('click', () => {
-      previewAudioEnabled = !previewAudioEnabled;
-      syncPreviewAudio();
-    });
-
-    audioInput.addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-
-      if (currentCustomAudioUrl) URL.revokeObjectURL(currentCustomAudioUrl);
-      currentCustomAudioUrl = URL.createObjectURL(file);
-      bgAudioPreview.src = currentCustomAudioUrl;
-      bgAudioPreview.load();
-      audioStatus.innerHTML = `Selected: <b>${file.name}</b>`;
-      if (previewAudioEnabled && audioSourceSelect.value === 'upload') {
-        bgAudioPreview.play().catch(() => {});
-      }
     });
 
     quoteInput.addEventListener('input', (e) => {
@@ -692,22 +586,16 @@
       return lines;
     }
 
-    function pickMp4MimeType(withAudio) {
+    function pickMp4MimeType() {
       if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
         return null;
       }
-      const mp4Candidates = withAudio
-        ? [
-            'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-            'video/mp4;codecs=avc1.42E01E,opus',
-            'video/mp4'
-          ]
-        : [
-            'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-            'video/mp4;codecs=avc1.42E01E',
-            'video/mp4;codecs=avc1',
-            'video/mp4'
-          ];
+      const mp4Candidates = [
+        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+        'video/mp4;codecs=avc1.42E01E',
+        'video/mp4;codecs=avc1',
+        'video/mp4'
+      ];
       for (const mime of mp4Candidates) {
         if (MediaRecorder.isTypeSupported(mime)) {
           return mime;
@@ -723,71 +611,9 @@
       return imgElement;
     }
 
-    async function buildExportAudioTrack(audioMode) {
-      if (audioMode === 'none') return null;
-
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return null;
-
-      const audioCtx = new AudioCtx();
-      const dest = audioCtx.createMediaStreamDestination();
-      let sourceElement = null;
-
-      if (audioMode === 'default') {
-        bgAudioPreview.src = DEFAULT_AUDIO;
-        bgAudioPreview.load();
-        await new Promise((res) => {
-          if (bgAudioPreview.readyState >= 2) return res();
-          bgAudioPreview.addEventListener('canplay', res, { once: true });
-          bgAudioPreview.addEventListener('error', res, { once: true });
-          setTimeout(res, 1200);
-        });
-        sourceElement = bgAudioPreview;
-      } else if (audioMode === 'upload') {
-        if (!currentCustomAudioUrl) {
-          await audioCtx.close().catch(() => {});
-          return null;
-        }
-        sourceElement = bgAudioPreview;
-      } else if (audioMode === 'video') {
-        sourceElement = bgVideoPreview;
-      }
-
-      if (!sourceElement) {
-        await audioCtx.close().catch(() => {});
-        return null;
-      }
-
-      try {
-        if (!sourceElement._mediaElementSource) {
-          sourceElement._mediaElementSource = audioCtx.createMediaElementSource(sourceElement);
-        }
-        sourceElement._mediaElementSource.connect(dest);
-        sourceElement.loop = true;
-        sourceElement.muted = false;
-        try { sourceElement.currentTime = 0; } catch (_) {}
-        await sourceElement.play().catch(() => {});
-        const track = dest.stream.getAudioTracks()[0] || null;
-        if (!track) {
-          await audioCtx.close().catch(() => {});
-          return null;
-        }
-        return { track, audioCtx, sourceElement };
-      } catch (_) {
-        await audioCtx.close().catch(() => {});
-        return null;
-      }
-    }
-
     downloadBtn.addEventListener('click', async () => {
       if (!bgVideoPreview.src) {
         alert('Please upload a background video first.');
-        return;
-      }
-
-      const audioMode = audioSourceSelect.value;
-      if (audioMode === 'upload' && !currentCustomAudioUrl) {
-        alert('Please upload a custom audio file or switch Audio Option.');
         return;
       }
 
@@ -796,6 +622,12 @@
           bgVideoPreview.addEventListener('loadeddata', res, { once: true });
           setTimeout(res, 1500);
         });
+      }
+
+      const mp4Mime = pickMp4MimeType();
+      if (!mp4Mime || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
+        exportStatus.textContent = 'This browser does not support native MP4 MediaRecorder export. Try latest Chrome/Edge.';
+        return;
       }
 
       downloadBtn.disabled = true;
@@ -810,6 +642,7 @@
       const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * 1.5;
       const refText = referenceInput.value.trim();
 
+      // SCALE = 1.5 (540x960) and 15fps keep browser encoding light and responsive
       const SCALE = 1.5;
       const W = Math.round(360 * SCALE);
       const H = Math.round(640 * SCALE);
@@ -853,7 +686,7 @@
 
       bgVideoPreview.pause();
       bgVideoPreview.loop = true;
-      bgVideoPreview.muted = audioMode !== 'video';
+      bgVideoPreview.muted = true;
       try { bgVideoPreview.currentTime = 0; } catch (_) {}
       await new Promise((res) => {
         const onSeeked = () => {
@@ -865,32 +698,11 @@
       });
 
       const fps = 15;
-      const canvasStream = offCanvas.captureStream(fps);
-      const audioBundle = await buildExportAudioTrack(audioMode);
-
-      const combinedTracks = [...canvasStream.getVideoTracks()];
-      if (audioBundle && audioBundle.track) {
-        combinedTracks.push(audioBundle.track);
-      }
-
-      const mp4Mime = pickMp4MimeType(Boolean(audioBundle));
-      if (!mp4Mime || typeof MediaRecorder === 'undefined') {
-        if (audioBundle) await audioBundle.audioCtx.close().catch(() => {});
-        exportStatus.textContent = 'This browser does not support native MP4 MediaRecorder export. Try latest Chrome/Edge.';
-        downloadBtn.disabled = false;
-        return;
-      }
-
-      const finalStream = new MediaStream(combinedTracks);
-      let recorder;
-      try {
-        recorder = new MediaRecorder(finalStream, {
-          mimeType: mp4Mime,
-          videoBitsPerSecond: 2_500_000
-        });
-      } catch (_) {
-        recorder = new MediaRecorder(finalStream);
-      }
+      const stream = offCanvas.captureStream(fps);
+      const recorder = new MediaRecorder(stream, {
+        mimeType: mp4Mime,
+        videoBitsPerSecond: 2_500_000
+      });
 
       const chunks = [];
       recorder.ondataavailable = (e) => {
@@ -901,10 +713,7 @@
         recorder.onstop = resolve;
       });
 
-      exportStatus.textContent = audioBundle
-        ? 'Recording 10s MP4 with audio (540×960 @ 15fps)...'
-        : 'Recording light 10s MP4 (540×960 @ 15fps)...';
-
+      exportStatus.textContent = 'Recording light 10s MP4 (540×960 @ 15fps)...';
       recorder.start();
       await bgVideoPreview.play().catch(() => {});
 
@@ -929,11 +738,13 @@
         ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
         ctx.fillRect(0, 0, W, H);
 
+        // 70% opacity quote card
         ctx.fillStyle = CARD_BG_70;
         ctx.beginPath();
         ctx.roundRect(cardX, cardY, cardW, cardH, 2 * SCALE);
         ctx.fill();
 
+        // 1:1 Circular PFP
         ctx.save();
         ctx.beginPath();
         ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2);
@@ -960,6 +771,7 @@
         }
         ctx.restore();
 
+        // Username
         ctx.font = `${usernameWeight} ${13.5 * SCALE}px 'Space Grotesk', sans-serif`;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
@@ -970,6 +782,7 @@
         ctx.fillStyle = uColor;
         ctx.fillText(activeUsername, usernameX, avatarY + avatarSize / 2);
 
+        // Quote text
         ctx.font = `${bodyWeight} ${10.5 * SCALE}px Inter, sans-serif`;
         ctx.textBaseline = 'top';
         ctx.textAlign = 'left';
@@ -978,6 +791,7 @@
           ctx.fillText(quoteLines[i], cardX + padX, textStartY + i * lineHeight);
         }
 
+        // Reference text
         if (refText !== '') {
           const refY = cardY + cardH + (5 * SCALE);
           ctx.font = `700 ${10.5 * SCALE}px Inter, sans-serif`;
@@ -991,6 +805,7 @@
           ctx.fillText(refText, W / 2, refY);
         }
 
+        // Flush left-edge vertical watermark
         if (showWatermark) {
           const wmX = 2.5 * SCALE;
           const wmY = H / 2;
@@ -1035,13 +850,6 @@
       requestAnimationFrame(loop);
       await stopPromise;
 
-      if (audioBundle) {
-        if (audioBundle.sourceElement === bgAudioPreview) {
-          bgAudioPreview.pause();
-        }
-        await audioBundle.audioCtx.close().catch(() => {});
-      }
-
       const totalBytes = chunks.reduce((sum, c) => sum + c.size, 0);
       if (totalBytes > 0) {
         const mp4Blob = new Blob(chunks, { type: 'video/mp4' });
@@ -1062,7 +870,6 @@
       }
 
       bgVideoPreview.loop = true;
-      await syncPreviewAudio();
       bgVideoPreview.play().catch(() => {});
       downloadBtn.disabled = false;
       downloadBtn.textContent = 'Export 10s MP4';
