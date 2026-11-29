@@ -410,8 +410,8 @@
       </select>
     </div>
 
-    <button class="btn-download" id="downloadBtn">Export 10s MP4 (540×960)</button>
-    <span class="hint" id="exportStatus">540×960 @ 15fps MP4 export (10s fixed: trims longer than 10s, loops shorter than 10s).</span>
+    <button class="btn-download" id="downloadBtn">Export 10s Reel (540×960)</button>
+    <span class="hint" id="exportStatus">540×960 @ 15fps export (10s fixed: trims longer than 10s, loops shorter than 10s).</span>
   </div>
 
   <!-- Live Preview Canvas (Right) -->
@@ -486,9 +486,9 @@
     function syncExportLabel() {
       if (downloadBtn.disabled) return;
       const { width, height, scale } = getSelectedResolution();
-      downloadBtn.textContent = `Export 10s MP4 (${width}×${height})`;
+      downloadBtn.textContent = `Export 10s Reel (${width}×${height})`;
       const modeHint = scale <= 1.5 ? 'Light / Fast' : scale <= 2 ? 'HD' : 'Full HD';
-      exportStatus.textContent = `${width}×${height} (${modeHint}) @ 15fps MP4 export (10s fixed: trims longer than 10s, loops shorter than 10s).`;
+      exportStatus.textContent = `${width}×${height} (${modeHint}) @ 15fps export (10s fixed: trims longer than 10s, loops shorter than 10s).`;
     }
 
     resolutionSelect.addEventListener('change', syncExportLabel);
@@ -616,17 +616,19 @@
       return lines;
     }
 
-    function pickMp4MimeType() {
+    function pickSupportedMimeType() {
       if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
         return null;
       }
-      const mp4Candidates = [
-        'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      // WebM has much more reliable duration/chunk finalization in browser MediaRecorder than raw MP4 stream
+      const candidates = [
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm',
         'video/mp4;codecs=avc1.42E01E',
-        'video/mp4;codecs=avc1',
         'video/mp4'
       ];
-      for (const mime of mp4Candidates) {
+      for (const mime of candidates) {
         if (MediaRecorder.isTypeSupported(mime)) {
           return mime;
         }
@@ -654,9 +656,9 @@
         });
       }
 
-      const mp4Mime = pickMp4MimeType();
-      if (!mp4Mime || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
-        exportStatus.textContent = 'This browser does not support native MP4 MediaRecorder export. Try latest Chrome/Edge.';
+      const recorderMime = pickSupportedMimeType();
+      if (!recorderMime || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
+        exportStatus.textContent = 'This browser does not support canvas video recording. Try latest Chrome/Edge.';
         return;
       }
 
@@ -727,7 +729,7 @@
       const fps = 15;
       const stream = offCanvas.captureStream(fps);
       const recorder = new MediaRecorder(stream, {
-        mimeType: mp4Mime,
+        mimeType: recorderMime,
         videoBitsPerSecond: bitrate
       });
 
@@ -737,11 +739,11 @@
       };
 
       const stopPromise = new Promise((resolve) => {
-        recorder.onstop = resolve;
+        recorder.onstop = () => setTimeout(resolve, 120);
       });
 
-      exportStatus.textContent = `Recording 10s MP4 (${W}×${H} @ 15fps)...`;
-      recorder.start();
+      exportStatus.textContent = `Recording 10s video (${W}×${H} @ 15fps)...`;
+      recorder.start(1000);
       await bgVideoPreview.play().catch(() => {});
 
       const startTime = performance.now();
@@ -859,7 +861,10 @@
         if (elapsed >= TARGET_DURATION_SEC) {
           stopped = true;
           try {
-            if (recorder.state !== 'inactive') recorder.stop();
+            if (recorder.state === 'recording') {
+              recorder.requestData();
+              recorder.stop();
+            }
           } catch (_) {}
           return;
         }
@@ -867,7 +872,7 @@
         if (now - lastDrawTime >= frameGap * 0.9) {
           lastDrawTime = now;
           drawFrame();
-          downloadBtn.textContent = `Recording ${W}×${H}... ${Math.max(1, Math.ceil(TARGET_DURATION_SEC - elapsed))}s`;
+          downloadBtn.textContent = `Recording... ${Math.max(1, Math.ceil(TARGET_DURATION_SEC - elapsed))}s`;
         }
 
         requestAnimationFrame(loop);
@@ -879,21 +884,24 @@
 
       const totalBytes = chunks.reduce((sum, c) => sum + c.size, 0);
       if (totalBytes > 0) {
-        const mp4Blob = new Blob(chunks, { type: 'video/mp4' });
-        const url = URL.createObjectURL(mp4Blob);
+        const cleanMime = recorder.mimeType || recorderMime;
+        const isMp4 = cleanMime.includes('mp4');
+        const ext = isMp4 ? 'mp4' : 'webm';
+        const outBlob = new Blob(chunks, { type: cleanMime });
+        const url = URL.createObjectURL(outBlob);
         const a = document.createElement('a');
         document.body.appendChild(a);
         a.style.display = 'none';
         a.href = url;
-        a.download = `${activeUsername}-${W}x${H}-10s-reel.mp4`;
+        a.download = `${activeUsername}-${W}x${H}-10s-reel.${ext}`;
         a.click();
         setTimeout(() => {
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
         }, 1500);
-        exportStatus.textContent = `Saved ${W}×${H} 10s MP4 (${(mp4Blob.size / (1024 * 1024)).toFixed(2)} MB)!`;
+        exportStatus.textContent = `Saved ${W}×${H} 10s .${ext.toUpperCase()} (${(outBlob.size / (1024 * 1024)).toFixed(2)} MB). Note: Some galleries/apps only accept standard MP4.`;
       } else {
-        exportStatus.textContent = 'MP4 recording produced 0 bytes in this browser.';
+        exportStatus.textContent = 'Video recording produced 0 bytes in this browser.';
       }
 
       bgVideoPreview.loop = true;
