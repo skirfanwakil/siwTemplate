@@ -402,7 +402,7 @@
     </div>
 
     <button class="btn-download" id="downloadBtn">Export 10s MP4</button>
-    <span class="hint" id="exportStatus">MP4 only (1080×1920, 10s fixed: trims &gt;10s, loops &lt;10s).</span>
+    <span class="hint" id="exportStatus">Smooth 720×1280 MP4 export (10s fixed: trims &gt;10s, loops &lt;10s).</span>
   </div>
 
   <!-- Live Preview Canvas (Right) -->
@@ -639,21 +639,21 @@
       const isThickMode = (textMode === 'thick-bright' || textMode === 'thick-dark');
       const bodyWeight = isThickMode ? 800 : 700;
       const usernameWeight = isThickMode ? 900 : 800;
-      const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * 3;
+      const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * 2;
       const refText = referenceInput.value.trim();
 
-      const SCALE = 3;
+      // SCALE = 2 (720x1280) keeps encoding smooth and avoids sluggishness on laptops/browsers
+      const SCALE = 2;
       const W = 360 * SCALE;
       const H = 640 * SCALE;
 
       const offCanvas = document.createElement('canvas');
       offCanvas.width = W;
       offCanvas.height = H;
-      const ctx = offCanvas.getContext('2d', { alpha: false });
+      const ctx = offCanvas.getContext('2d', { alpha: false, desynchronized: true });
 
       const pfpImg = await loadCanvasSafeAvatar(pfpPreview);
 
-      // Precompute static overlay geometry once per export so every frame is fast and glitch-free
       const cardW = W * 0.82;
       const cardX = (W - cardW) / 2;
       const cardY = H * 0.19;
@@ -671,8 +671,8 @@
       const uColor = isThickMode ? '#000000' : '#050505';
       const textStartY = avatarY + headerH + gapHeaderText;
 
-      const vw = bgVideoPreview.videoWidth || 1080;
-      const vh = bgVideoPreview.videoHeight || 1920;
+      const vw = bgVideoPreview.videoWidth || 720;
+      const vh = bgVideoPreview.videoHeight || 1280;
       const videoRatio = vw / vh;
       const canvasRatio = W / H;
       let sx = 0, sy = 0, sWidth = vw, sHeight = vh;
@@ -694,14 +694,14 @@
           res();
         };
         bgVideoPreview.addEventListener('seeked', onSeeked);
-        setTimeout(res, 250);
+        setTimeout(res, 200);
       });
 
-      const fps = 30;
+      const fps = 24;
       const stream = offCanvas.captureStream(fps);
       const recorder = new MediaRecorder(stream, {
         mimeType: mp4Mime,
-        videoBitsPerSecond: 8_000_000
+        videoBitsPerSecond: 5_000_000
       });
 
       const chunks = [];
@@ -713,17 +713,16 @@
         recorder.onstop = resolve;
       });
 
-      exportStatus.textContent = 'Recording 10s MP4 (1080×1920)...';
+      exportStatus.textContent = 'Recording smooth 10s MP4...';
       recorder.start();
       await bgVideoPreview.play().catch(() => {});
 
       const startTime = performance.now();
       let lastDrawTime = 0;
-      const minFrameGap = 1000 / fps;
+      const frameGap = 1000 / fps;
       let stopped = false;
 
       function drawFrame() {
-        // 1. Background video frame (looping automatically when shorter than 10s)
         const srcDuration = bgVideoPreview.duration;
         if (Number.isFinite(srcDuration) && srcDuration > 0 && bgVideoPreview.currentTime >= srcDuration - 0.03) {
           try { bgVideoPreview.currentTime = 0; } catch (_) {}
@@ -736,17 +735,16 @@
           ctx.fillRect(0, 0, W, H);
         }
 
-        // Subtle brightness dim layer
         ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
         ctx.fillRect(0, 0, W, H);
 
-        // 2. Quote card at 70% opacity
+        // 70% opacity quote card
         ctx.fillStyle = CARD_BG_70;
         ctx.beginPath();
         ctx.roundRect(cardX, cardY, cardW, cardH, 2 * SCALE);
         ctx.fill();
 
-        // 3. 1:1 Circular PFP
+        // 1:1 Circular PFP
         ctx.save();
         ctx.beginPath();
         ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2);
@@ -773,46 +771,41 @@
         }
         ctx.restore();
 
-        // 4. Username with Space Grotesk
-        ctx.save();
+        // Username
         ctx.font = `${usernameWeight} ${13.5 * SCALE}px 'Space Grotesk', sans-serif`;
         ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
         ctx.lineJoin = 'round';
         ctx.lineWidth = usernameStrokeWidth;
         ctx.strokeStyle = uColor;
         ctx.strokeText(activeUsername, usernameX, avatarY + avatarSize / 2);
         ctx.fillStyle = uColor;
         ctx.fillText(activeUsername, usernameX, avatarY + avatarSize / 2);
-        ctx.restore();
 
-        // 5. Quote body text
-        ctx.save();
+        // Quote text
         ctx.font = `${bodyWeight} ${10.5 * SCALE}px Inter, sans-serif`;
         ctx.textBaseline = 'top';
+        ctx.textAlign = 'left';
         ctx.fillStyle = bodyWeight === 800 ? '#000000' : '#080808';
         for (let i = 0; i < quoteLines.length; i++) {
           ctx.fillText(quoteLines[i], cardX + padX, textStartY + i * lineHeight);
         }
-        ctx.restore();
 
-        // 6. Reference text
+        // Reference text
         if (refText !== '') {
           const refY = cardY + cardH + (5 * SCALE);
-          ctx.save();
           ctx.font = `700 ${10.5 * SCALE}px Inter, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
           ctx.lineJoin = 'round';
-          ctx.miterLimit = 2;
           ctx.lineWidth = 2.6 * SCALE;
           ctx.strokeStyle = '#000000';
           ctx.strokeText(refText, W / 2, refY);
           ctx.fillStyle = '#ffffff';
           ctx.fillText(refText, W / 2, refY);
-          ctx.restore();
         }
 
-        // 7. Flush left-edge vertical watermark
+        // Flush left-edge vertical watermark
         if (showWatermark) {
           const wmX = 2.5 * SCALE;
           const wmY = H / 2;
@@ -844,7 +837,7 @@
           return;
         }
 
-        if (now - lastDrawTime >= minFrameGap * 0.85) {
+        if (now - lastDrawTime >= frameGap * 0.9) {
           lastDrawTime = now;
           drawFrame();
           downloadBtn.textContent = `Recording MP4... ${Math.max(1, Math.ceil(TARGET_DURATION_SEC - elapsed))}s`;
@@ -873,7 +866,7 @@
         }, 1500);
         exportStatus.textContent = `Saved 10s MP4 (${(mp4Blob.size / (1024 * 1024)).toFixed(2)} MB)!`;
       } else {
-        exportStatus.textContent = 'MP4 recording produced 0 bytes in this browser. Try another browser or check hardware acceleration.';
+        exportStatus.textContent = 'MP4 recording produced 0 bytes in this browser.';
       }
 
       bgVideoPreview.loop = true;
