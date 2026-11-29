@@ -402,7 +402,7 @@
     </div>
 
     <button class="btn-download" id="downloadBtn">Export 10s MP4</button>
-    <span class="hint" id="exportStatus">Smooth 720×1280 MP4 export (10s fixed: trims &gt;10s, loops &lt;10s).</span>
+    <span class="hint" id="exportStatus">Light 540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s).</span>
   </div>
 
   <!-- Live Preview Canvas (Right) -->
@@ -639,13 +639,13 @@
       const isThickMode = (textMode === 'thick-bright' || textMode === 'thick-dark');
       const bodyWeight = isThickMode ? 800 : 700;
       const usernameWeight = isThickMode ? 900 : 800;
-      const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * 2;
+      const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * 1.5;
       const refText = referenceInput.value.trim();
 
-      // SCALE = 2 (720x1280) keeps encoding smooth and avoids sluggishness on laptops/browsers
-      const SCALE = 2;
-      const W = 360 * SCALE;
-      const H = 640 * SCALE;
+      // SCALE = 1.5 (540x960) and 15fps keep browser encoding light and responsive
+      const SCALE = 1.5;
+      const W = Math.round(360 * SCALE);
+      const H = Math.round(640 * SCALE);
 
       const offCanvas = document.createElement('canvas');
       offCanvas.width = W;
@@ -671,8 +671,8 @@
       const uColor = isThickMode ? '#000000' : '#050505';
       const textStartY = avatarY + headerH + gapHeaderText;
 
-      const vw = bgVideoPreview.videoWidth || 720;
-      const vh = bgVideoPreview.videoHeight || 1280;
+      const vw = bgVideoPreview.videoWidth || 540;
+      const vh = bgVideoPreview.videoHeight || 960;
       const videoRatio = vw / vh;
       const canvasRatio = W / H;
       let sx = 0, sy = 0, sWidth = vw, sHeight = vh;
@@ -697,11 +697,11 @@
         setTimeout(res, 200);
       });
 
-      const fps = 24;
+      const fps = 15;
       const stream = offCanvas.captureStream(fps);
       const recorder = new MediaRecorder(stream, {
         mimeType: mp4Mime,
-        videoBitsPerSecond: 5_000_000
+        videoBitsPerSecond: 2_500_000
       });
 
       const chunks = [];
@@ -713,7 +713,7 @@
         recorder.onstop = resolve;
       });
 
-      exportStatus.textContent = 'Recording smooth 10s MP4...';
+      exportStatus.textContent = 'Recording light 10s MP4 (540×960 @ 15fps)...';
       recorder.start();
       await bgVideoPreview.play().catch(() => {});
 
@@ -724,7 +724,7 @@
 
       function drawFrame() {
         const srcDuration = bgVideoPreview.duration;
-        if (Number.isFinite(srcDuration) && srcDuration > 0 && bgVideoPreview.currentTime >= srcDuration - 0.03) {
+        if (Number.isFinite(srcDuration) && srcDuration > 0 && bgVideoPreview.currentTime >= srcDuration - 0.04) {
           try { bgVideoPreview.currentTime = 0; } catch (_) {}
         }
 
