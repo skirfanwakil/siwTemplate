@@ -401,8 +401,17 @@
       </select>
     </div>
 
-    <button class="btn-download" id="downloadBtn">Export 10s MP4</button>
-    <span class="hint" id="exportStatus">Light 540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s).</span>
+    <div class="control-group">
+      <label for="resolutionSelect">5. Export Resolution</label>
+      <select id="resolutionSelect">
+        <option value="1.5" selected>540×960 (Light / Fast)</option>
+        <option value="2">720×1280 (HD Reel)</option>
+        <option value="3">1080×1920 (Full HD)</option>
+      </select>
+    </div>
+
+    <button class="btn-download" id="downloadBtn">Export 10s MP4 (540×960)</button>
+    <span class="hint" id="exportStatus">540×960 @ 15fps MP4 export (10s fixed: trims longer than 10s, loops shorter than 10s).</span>
   </div>
 
   <!-- Live Preview Canvas (Right) -->
@@ -457,11 +466,32 @@
     const referenceInput = document.getElementById('referenceInput');
     const referencePreview = document.getElementById('referencePreview');
     const textStyleSelect = document.getElementById('textStyleSelect');
+    const resolutionSelect = document.getElementById('resolutionSelect');
     const quoteCard = document.getElementById('quoteCard');
     const downloadBtn = document.getElementById('downloadBtn');
     const exportStatus = document.getElementById('exportStatus');
 
     let usingCustomPfp = false;
+
+    function getSelectedResolution() {
+      const scale = parseFloat(resolutionSelect.value) || 1.5;
+      const width = Math.round(360 * scale);
+      const height = Math.round(640 * scale);
+      let bitrate = 2_500_000;
+      if (scale >= 3) bitrate = 6_000_000;
+      else if (scale >= 2) bitrate = 4_000_000;
+      return { scale, width, height, bitrate };
+    }
+
+    function syncExportLabel() {
+      if (downloadBtn.disabled) return;
+      const { width, height, scale } = getSelectedResolution();
+      downloadBtn.textContent = `Export 10s MP4 (${width}×${height})`;
+      const modeHint = scale <= 1.5 ? 'Light / Fast' : scale <= 2 ? 'HD' : 'Full HD';
+      exportStatus.textContent = `${width}×${height} (${modeHint}) @ 15fps MP4 export (10s fixed: trims longer than 10s, loops shorter than 10s).`;
+    }
+
+    resolutionSelect.addEventListener('change', syncExportLabel);
 
     function shouldShowWatermark() {
       const customUser = customUsernameInput.value.trim();
@@ -642,10 +672,7 @@
       const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * 1.5;
       const refText = referenceInput.value.trim();
 
-      // SCALE = 1.5 (540x960) and 15fps keep browser encoding light and responsive
-      const SCALE = 1.5;
-      const W = Math.round(360 * SCALE);
-      const H = Math.round(640 * SCALE);
+      const { scale: SCALE, width: W, height: H, bitrate } = getSelectedResolution();
 
       const offCanvas = document.createElement('canvas');
       offCanvas.width = W;
@@ -671,8 +698,8 @@
       const uColor = isThickMode ? '#000000' : '#050505';
       const textStartY = avatarY + headerH + gapHeaderText;
 
-      const vw = bgVideoPreview.videoWidth || 540;
-      const vh = bgVideoPreview.videoHeight || 960;
+      const vw = bgVideoPreview.videoWidth || W;
+      const vh = bgVideoPreview.videoHeight || H;
       const videoRatio = vw / vh;
       const canvasRatio = W / H;
       let sx = 0, sy = 0, sWidth = vw, sHeight = vh;
@@ -701,7 +728,7 @@
       const stream = offCanvas.captureStream(fps);
       const recorder = new MediaRecorder(stream, {
         mimeType: mp4Mime,
-        videoBitsPerSecond: 2_500_000
+        videoBitsPerSecond: bitrate
       });
 
       const chunks = [];
@@ -713,7 +740,7 @@
         recorder.onstop = resolve;
       });
 
-      exportStatus.textContent = 'Recording light 10s MP4 (540×960 @ 15fps)...';
+      exportStatus.textContent = `Recording 10s MP4 (${W}×${H} @ 15fps)...`;
       recorder.start();
       await bgVideoPreview.play().catch(() => {});
 
@@ -840,7 +867,7 @@
         if (now - lastDrawTime >= frameGap * 0.9) {
           lastDrawTime = now;
           drawFrame();
-          downloadBtn.textContent = `Recording MP4... ${Math.max(1, Math.ceil(TARGET_DURATION_SEC - elapsed))}s`;
+          downloadBtn.textContent = `Recording ${W}×${H}... ${Math.max(1, Math.ceil(TARGET_DURATION_SEC - elapsed))}s`;
         }
 
         requestAnimationFrame(loop);
@@ -858,13 +885,13 @@
         document.body.appendChild(a);
         a.style.display = 'none';
         a.href = url;
-        a.download = `${activeUsername}-10s-reel.mp4`;
+        a.download = `${activeUsername}-${W}x${H}-10s-reel.mp4`;
         a.click();
         setTimeout(() => {
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
         }, 1500);
-        exportStatus.textContent = `Saved 10s MP4 (${(mp4Blob.size / (1024 * 1024)).toFixed(2)} MB)!`;
+        exportStatus.textContent = `Saved ${W}×${H} 10s MP4 (${(mp4Blob.size / (1024 * 1024)).toFixed(2)} MB)!`;
       } else {
         exportStatus.textContent = 'MP4 recording produced 0 bytes in this browser.';
       }
@@ -872,7 +899,7 @@
       bgVideoPreview.loop = true;
       bgVideoPreview.play().catch(() => {});
       downloadBtn.disabled = false;
-      downloadBtn.textContent = 'Export 10s MP4';
+      syncExportLabel();
     });
   </script>
 
