@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quote Reel Generator</title>
+  <title>Quote Reel Generator — skirfanwakil</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     * {
@@ -15,14 +15,25 @@
     body {
       min-height: 100vh;
       display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 28px;
+      padding: 24px 24px 18px;
+      background-color: #0e0e0e;
+      color: #f5f5f5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Main Workspace Wrapper */
+    .workspace {
+      width: 100%;
+      flex: 1;
+      display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: 36px;
-      padding: 24px;
-      background-color: #0e0e0e;
-      color: #f5f5f5;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     }
 
     /* Controls Panel (Left) */
@@ -204,9 +215,11 @@
       gap: 0;
       background-color: #000000;
       overflow: hidden;
+      justify-content: center;
     }
 
-    body.output-only-mode .controls {
+    body.output-only-mode .controls,
+    body.output-only-mode .site-footer {
       display: none;
     }
 
@@ -420,101 +433,186 @@
       paint-order: stroke fill;
       text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.5);
     }
+
+    /* Minimal Creator Footer */
+    .site-footer {
+      width: 100%;
+      max-width: 736px;
+      background: #141414;
+      border: 1px solid #262626;
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: #a3a3a3;
+    }
+
+    .footer-brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .footer-brand strong {
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      letter-spacing: -0.01em;
+    }
+
+    .footer-brand span {
+      font-size: 11px;
+      color: #888888;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .footer-links a {
+      text-decoration: none;
+      color: #e5e5e5;
+      background: #1f1f1f;
+      border: 1px solid #303030;
+      border-radius: 7px;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .footer-links a:hover {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+    }
+
+    @media (max-width: 760px) {
+      .site-footer {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
   </style>
 </head>
 <body>
 
   <button type="button" class="exit-preview-btn" id="exitPreviewBtn">Exit Preview</button>
 
-  <!-- User Input Controls (Left) -->
-  <div class="controls">
-    <h2>Create Quote Reel</h2>
+  <main class="workspace">
+    <!-- User Input Controls (Left) -->
+    <div class="controls">
+      <h2>Create Quote Reel</h2>
 
-    <div class="control-group">
-      <div class="row-inline">
-        <label for="otherPfpInput">Profile Photo (Optional)</label>
-        <button type="button" class="btn-mini" id="resetProfileBtn">Reset Default</button>
+      <div class="control-group">
+        <div class="row-inline">
+          <label for="otherPfpInput">Profile Photo (Optional)</label>
+          <button type="button" class="btn-mini" id="resetProfileBtn">Reset Default</button>
+        </div>
+        <input type="file" id="otherPfpInput" accept="image/*" />
+        <span class="hint" id="pfpStatus">Default avatar: <b>skirfanwakil.png</b> (1:1). Upload any photo to customize.</span>
       </div>
-      <input type="file" id="otherPfpInput" accept="image/*" />
-      <span class="hint" id="pfpStatus">Default avatar: <b>skirfanwakil.png</b> (1:1). Upload any photo to customize.</span>
+
+      <div class="control-group">
+        <label for="customUsernameInput">Username (Default: skirfanwakil)</label>
+        <input type="text" id="customUsernameInput" placeholder="Enter your username (default: skirfanwakil)" />
+      </div>
+
+      <div class="control-group">
+        <label for="videoInput">1. Upload Background Video</label>
+        <input type="file" id="videoInput" accept="video/*" />
+      </div>
+
+      <div class="control-group">
+        <label for="quoteInput">2. Enter Quote Text</label>
+        <textarea id="quoteInput" placeholder="Write your quote here...">You all are like books, each one of you with your own story. I may not be a book lover, but something about these stories makes me want to know every chapter.</textarea>
+      </div>
+
+      <div class="control-group">
+        <label for="referenceInput">3. Enter Reference / Credit</label>
+        <input type="text" id="referenceInput" value="This one is written by @skirfanwakil" placeholder="Enter source or credit (optional)" />
+      </div>
+
+      <div class="control-group">
+        <label for="textStyleSelect">4. Text Weight & Background Mode</label>
+        <select id="textStyleSelect">
+          <option value="default" selected>Default (Bold 700, Bright Video)</option>
+          <option value="thick-bright">Thick Black (Extra Bold 800, Bright Video)</option>
+          <option value="dark-bg">Dark Video Mode (Bold 700)</option>
+          <option value="thick-dark">Thick Black (Extra Bold 800, Dark Video)</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="resolutionSelect">5. Export Resolution & Quality</label>
+        <select id="resolutionSelect">
+          <option value="540p" selected>540×960 — Light & Fast (15fps)</option>
+          <option value="720p">720×1280 — HD Standard (30fps)</option>
+          <option value="1080p">1080×1920 — Full HD Reel (30fps)</option>
+        </select>
+      </div>
+
+      <div class="action-row">
+        <button class="btn-download" id="downloadBtn">Export 10s MP4</button>
+        <button type="button" class="btn-fullscreen" id="fullscreenBtn">Full Screen</button>
+      </div>
+      <span class="hint" id="exportStatus">540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s). Unable to download? Use Full Screen and screen-record your preview.</span>
     </div>
 
-    <div class="control-group">
-      <label for="customUsernameInput">Username (Default: skirfanwakil)</label>
-      <input type="text" id="customUsernameInput" placeholder="Enter your username (default: skirfanwakil)" />
-    </div>
+    <!-- Live Preview Canvas (Right) -->
+    <div class="story-container" id="storyCanvas">
+      <video
+        src="background.mp4"
+        class="background-video"
+        id="bgVideoPreview"
+        autoplay
+        loop
+        muted
+        playsinline
+      ></video>
+      <div class="video-dim-layer"></div>
 
-    <div class="control-group">
-      <label for="videoInput">1. Upload Background Video</label>
-      <input type="file" id="videoInput" accept="video/*" />
-    </div>
+      <div class="card-stack" id="cardStack">
+        <div class="template-watermark" id="templateWatermark">created using skirfanwakil templates</div>
 
-    <div class="control-group">
-      <label for="quoteInput">2. Enter Quote Text</label>
-      <textarea id="quoteInput" placeholder="Write your quote here...">You all are like books, each one of you with your own story. I may not be a book lover, but something about these stories makes me want to know every chapter.</textarea>
-    </div>
-
-    <div class="control-group">
-      <label for="referenceInput">3. Enter Reference / Credit</label>
-      <input type="text" id="referenceInput" value="This one is written by @skirfanwakil" placeholder="Enter source or credit (optional)" />
-    </div>
-
-    <div class="control-group">
-      <label for="textStyleSelect">4. Text Weight & Background Mode</label>
-      <select id="textStyleSelect">
-        <option value="default" selected>Default (Bold 700, Bright Video)</option>
-        <option value="thick-bright">Thick Black (Extra Bold 800, Bright Video)</option>
-        <option value="dark-bg">Dark Video Mode (Bold 700)</option>
-        <option value="thick-dark">Thick Black (Extra Bold 800, Dark Video)</option>
-      </select>
-    </div>
-
-    <div class="control-group">
-      <label for="resolutionSelect">5. Export Resolution & Quality</label>
-      <select id="resolutionSelect">
-        <option value="540p" selected>540×960 — Light & Fast (15fps)</option>
-        <option value="720p">720×1280 — HD Standard (30fps)</option>
-        <option value="1080p">1080×1920 — Full HD Reel (30fps)</option>
-      </select>
-    </div>
-
-    <div class="action-row">
-      <button class="btn-download" id="downloadBtn">Export 10s MP4</button>
-      <button type="button" class="btn-fullscreen" id="fullscreenBtn">Full Screen</button>
-    </div>
-    <span class="hint" id="exportStatus">540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s). Unable to download? Use Full Screen and screen-record your preview.</span>
-  </div>
-
-  <!-- Live Preview Canvas (Right) -->
-  <div class="story-container" id="storyCanvas">
-    <video
-      src="background.mp4"
-      class="background-video"
-      id="bgVideoPreview"
-      autoplay
-      loop
-      muted
-      playsinline
-    ></video>
-    <div class="video-dim-layer"></div>
-
-    <div class="card-stack" id="cardStack">
-      <div class="template-watermark" id="templateWatermark">created using skirfanwakil templates</div>
-
-      <div class="quote-card" id="quoteCard">
-        <div class="card-header">
-          <div class="avatar-wrapper">
-            <img src="skirfanwakil.png" alt="Profile Avatar" id="pfpPreview" />
+        <div class="quote-card" id="quoteCard">
+          <div class="card-header">
+            <div class="avatar-wrapper">
+              <img src="skirfanwakil.png" alt="Profile Avatar" id="pfpPreview" />
+            </div>
+            <span class="username" id="usernamePreview">skirfanwakil</span>
           </div>
-          <span class="username" id="usernamePreview">skirfanwakil</span>
+
+          <p class="quote-text" id="quotePreview">You all are like books, each one of you with your own story. I may not be a book lover, but something about these stories makes me want to know every chapter.</p>
         </div>
 
-        <p class="quote-text" id="quotePreview">You all are like books, each one of you with your own story. I may not be a book lover, but something about these stories makes me want to know every chapter.</p>
+        <p class="reference-text" id="referencePreview">This one is written by @skirfanwakil</p>
       </div>
-
-      <p class="reference-text" id="referencePreview">This one is written by @skirfanwakil</p>
     </div>
-  </div>
+  </main>
+
+  <!-- Creator Footer -->
+  <footer class="site-footer">
+    <div class="footer-brand">
+      <strong>Built by Mohd Irfan Mohd Wakil Shaikh (@skirfanwakil)</strong>
+      <span>B.Sc. IT Graduate (2027)</span>
+    </div>
+    <nav class="footer-links" aria-label="Social and Portfolio Links">
+      <a href="https://www.instagram.com/skirfanwakil/" target="_blank" rel="noopener noreferrer">Instagram</a>
+      <a href="https://www.youtube.com/@skirfanwakil" target="_blank" rel="noopener noreferrer">YouTube</a>
+      <a href="https://www.pinterest.com/skirfanwakil/" target="_blank" rel="noopener noreferrer">Pinterest</a>
+      <a href="https://www.linkedin.com/in/skirfanwakil/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      <a href="mailto:skirfanwakil@gmail.com">Email</a>
+    </nav>
+  </footer>
 
   <script>
     const DEFAULT_USERNAME = 'skirfanwakil';
