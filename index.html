@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Quote Reel Generator — skirfanwakil</title>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Plus+Jakarta+Sans:wght@700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Poppins:wght@600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     * {
       box-sizing: border-box;
@@ -345,17 +345,15 @@
       display: block;
     }
 
-    /* Username: Plus Jakarta Sans so lowercase 'l' and uppercase 'I' are clearly distinct */
+    /* Username: Poppins keeps lowercase 'l' and uppercase 'I' clearly distinguishable */
     .username {
-      margin-left: -1px;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      font-size: 13.5px;
-      font-weight: 800;
+      margin-left: 0px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
       color: #050505;
-      letter-spacing: -0.02em;
+      letter-spacing: -0.01em;
       line-height: 1;
-      -webkit-text-stroke: 0.35px #050505;
-      paint-order: stroke fill;
       text-shadow: none;
     }
 
@@ -377,8 +375,6 @@
     .quote-card.thick-bright .username {
       font-weight: 800;
       color: #000000;
-      -webkit-text-stroke: 0.6px #000000;
-      paint-order: stroke fill;
       text-shadow: none;
     }
     .quote-card.thick-bright .quote-text {
@@ -392,10 +388,8 @@
       background: rgba(235, 238, 242, 0.70);
     }
     .quote-card.dark-bg .username {
-      font-weight: 800;
+      font-weight: 700;
       color: #000000;
-      -webkit-text-stroke: 0.4px #000000;
-      paint-order: stroke fill;
       text-shadow: none;
     }
     .quote-card.dark-bg .quote-text {
@@ -411,8 +405,6 @@
     .quote-card.thick-dark .username {
       font-weight: 800;
       color: #000000;
-      -webkit-text-stroke: 0.6px #000000;
-      paint-order: stroke fill;
       text-shadow: none;
     }
     .quote-card.thick-dark .quote-text {
@@ -895,8 +887,7 @@
       const textMode = textStyleSelect.value;
       const isThickMode = (textMode === 'thick-bright' || textMode === 'thick-dark');
       const bodyWeight = isThickMode ? 800 : 700;
-      const usernameWeight = 800;
-      const usernameStrokeWidth = (isThickMode ? 0.6 : 0.35) * SCALE;
+      const usernameWeight = isThickMode ? 800 : 700;
       const refText = referenceInput.value.trim();
 
       const offCanvas = document.createElement('canvas');
@@ -919,7 +910,7 @@
       const avatarSize = 24 * SCALE;
       const avatarX = cardX + padX - (4 * SCALE);
       const avatarY = cardY + padY;
-      const usernameX = avatarX + avatarSize + (2 * SCALE);
+      const usernameX = avatarX + avatarSize + (3 * SCALE);
       const uColor = isThickMode ? '#000000' : '#050505';
       const textStartY = avatarY + headerH + gapHeaderText;
 
@@ -1038,14 +1029,10 @@
         }
         ctx.restore();
 
-        // Username (Plus Jakarta Sans)
-        ctx.font = `${usernameWeight} ${13.5 * SCALE}px 'Plus Jakarta Sans', sans-serif`;
+        // Username (Poppins)
+        ctx.font = `${usernameWeight} ${13 * SCALE}px 'Poppins', sans-serif`;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = usernameStrokeWidth;
-        ctx.strokeStyle = uColor;
-        ctx.strokeText(activeUsername, usernameX, avatarY + avatarSize / 2);
         ctx.fillStyle = uColor;
         ctx.fillText(activeUsername, usernameX, avatarY + avatarSize / 2);
 
