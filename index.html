@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Quote Reel Generator — skirfanwakil</title>
+  <title>Quote Reel Generator</title>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
   <style>
     * {
@@ -139,7 +139,13 @@
       outline: none;
     }
 
+    .action-row {
+      display: flex;
+      gap: 8px;
+    }
+
     .btn-download {
+      flex: 1;
       background: #ffffff;
       color: #000000;
       border: none;
@@ -160,17 +166,80 @@
       cursor: not-allowed;
     }
 
-    /* Story / Reel Container (Right, 9:16 Aspect Ratio) */
+    .btn-fullscreen {
+      background: #262626;
+      color: #ffffff;
+      border: 1px solid #3c3c3c;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-fullscreen:hover {
+      background: #333333;
+    }
+
+    /* Story / Reel Container (Right, Fixed 9:16 Aspect Ratio) */
     .story-container {
       order: 2;
       position: relative;
       width: 360px;
       height: 640px;
+      aspect-ratio: 9 / 16;
       border-radius: 16px;
       overflow: hidden;
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
       background: linear-gradient(160deg, #3c4856 0%, #1e252d 65%, #11151a 100%);
       flex-shrink: 0;
+      transition: transform 0.2s ease;
+    }
+
+    /* Output-only Full Screen Mode (keeps exact 9:16 ratio & exact overlay proportions) */
+    body.output-only-mode {
+      padding: 0;
+      gap: 0;
+      background-color: #000000;
+      overflow: hidden;
+    }
+
+    body.output-only-mode .controls {
+      display: none;
+    }
+
+    body.output-only-mode .story-container {
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .exit-preview-btn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 9999;
+      background: rgba(20, 20, 20, 0.65);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: none;
+      backdrop-filter: blur(6px);
+      opacity: 0.45;
+      transition: opacity 0.15s ease;
+    }
+
+    .exit-preview-btn:hover {
+      opacity: 1;
+    }
+
+    body.output-only-mode .exit-preview-btn {
+      display: block;
     }
 
     /* Background Video */
@@ -189,7 +258,7 @@
       pointer-events: none;
     }
 
-    /* Wrapper holding Quote Card + Reference right below it */
+    /* Wrapper holding Watermark + Quote Card + Reference */
     .card-stack {
       position: absolute;
       top: 19%;
@@ -201,6 +270,29 @@
       align-items: center;
       gap: 4px;
       pointer-events: none;
+    }
+
+    /* Horizontal Watermark Just Above Quote Card: 10% Opacity + Same Text Style */
+    .template-watermark {
+      align-self: center;
+      margin-bottom: 2px;
+      font-size: 9px;
+      line-height: 1.2;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.10);
+      text-align: center;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      pointer-events: none;
+      display: none;
+      z-index: 5;
+      -webkit-text-stroke: 1px rgba(0, 0, 0, 0.10);
+      paint-order: stroke fill;
+      text-shadow: none;
+    }
+
+    .template-watermark.visible {
+      display: block;
     }
 
     /* 70% Opacity Quote Card */
@@ -328,35 +420,11 @@
       paint-order: stroke fill;
       text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.5);
     }
-
-    /* Flush Video Left Edge Vertical Watermark (Top to Bottom): 50% Opacity + Sharp Black Border */
-    .template-watermark {
-      position: absolute;
-      left: 0;
-      top: 50%;
-      transform: translateY(-50%) rotate(90deg);
-      transform-origin: left center;
-      margin-left: 9px;
-      font-size: 9px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.50);
-      text-align: center;
-      letter-spacing: 0.01em;
-      white-space: nowrap;
-      pointer-events: none;
-      display: none;
-      z-index: 5;
-      -webkit-text-stroke: 1px #000000;
-      paint-order: stroke fill;
-      text-shadow: none;
-    }
-
-    .template-watermark.visible {
-      display: block;
-    }
   </style>
 </head>
 <body>
+
+  <button type="button" class="exit-preview-btn" id="exitPreviewBtn">Exit Preview</button>
 
   <!-- User Input Controls (Left) -->
   <div class="controls">
@@ -364,16 +432,16 @@
 
     <div class="control-group">
       <div class="row-inline">
-        <label for="otherPfpInput">Other PFP (Optional)</label>
-        <button type="button" class="btn-mini" id="resetProfileBtn">Reset skirfanwakil.png</button>
+        <label for="otherPfpInput">Profile Photo (Optional)</label>
+        <button type="button" class="btn-mini" id="resetProfileBtn">Reset Default</button>
       </div>
       <input type="file" id="otherPfpInput" accept="image/*" />
-      <span class="hint" id="pfpStatus">Default PFP: <b>skirfanwakil.png</b> (1:1). Upload only when using another PFP.</span>
+      <span class="hint" id="pfpStatus">Default avatar: <b>skirfanwakil.png</b> (1:1). Upload any photo to customize.</span>
     </div>
 
     <div class="control-group">
       <label for="customUsernameInput">Username (Default: skirfanwakil)</label>
-      <input type="text" id="customUsernameInput" placeholder="skirfanwakil" />
+      <input type="text" id="customUsernameInput" placeholder="Enter your username (default: skirfanwakil)" />
     </div>
 
     <div class="control-group">
@@ -387,12 +455,12 @@
     </div>
 
     <div class="control-group">
-      <label for="referenceInput">3. Enter Reference</label>
-      <input type="text" id="referenceInput" value="This one is written by @skirfanwakil" placeholder="e.g. This one is written by @skirfanwakil" />
+      <label for="referenceInput">3. Enter Reference / Credit</label>
+      <input type="text" id="referenceInput" value="This one is written by @skirfanwakil" placeholder="Enter source or credit (optional)" />
     </div>
 
     <div class="control-group">
-      <label for="textStyleSelect">4. Black Text Style (No Glow)</label>
+      <label for="textStyleSelect">4. Text Weight & Background Mode</label>
       <select id="textStyleSelect">
         <option value="default" selected>Default (Bold 700, Bright Video)</option>
         <option value="thick-bright">Thick Black (Extra Bold 800, Bright Video)</option>
@@ -410,8 +478,11 @@
       </select>
     </div>
 
-    <button class="btn-download" id="downloadBtn">Export 10s MP4</button>
-    <span class="hint" id="exportStatus">540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s).</span>
+    <div class="action-row">
+      <button class="btn-download" id="downloadBtn">Export 10s MP4</button>
+      <button type="button" class="btn-fullscreen" id="fullscreenBtn">Full Screen</button>
+    </div>
+    <span class="hint" id="exportStatus">540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s). Unable to download? Use Full Screen and screen-record your preview.</span>
   </div>
 
   <!-- Live Preview Canvas (Right) -->
@@ -428,10 +499,12 @@
     <div class="video-dim-layer"></div>
 
     <div class="card-stack" id="cardStack">
+      <div class="template-watermark" id="templateWatermark">created using skirfanwakil templates</div>
+
       <div class="quote-card" id="quoteCard">
         <div class="card-header">
           <div class="avatar-wrapper">
-            <img src="skirfanwakil.png" alt="skirfanwakil" id="pfpPreview" />
+            <img src="skirfanwakil.png" alt="Profile Avatar" id="pfpPreview" />
           </div>
           <span class="username" id="usernamePreview">skirfanwakil</span>
         </div>
@@ -441,8 +514,6 @@
 
       <p class="reference-text" id="referencePreview">This one is written by @skirfanwakil</p>
     </div>
-
-    <div class="template-watermark" id="templateWatermark">created using skirfanwakil templates</div>
   </div>
 
   <script>
@@ -475,6 +546,9 @@
     const resolutionSelect = document.getElementById('resolutionSelect');
     const quoteCard = document.getElementById('quoteCard');
     const downloadBtn = document.getElementById('downloadBtn');
+    const fullscreenBtn = document.getElementById('fullscreenBtn');
+    const exitPreviewBtn = document.getElementById('exitPreviewBtn');
+    const storyCanvas = document.getElementById('storyCanvas');
     const exportStatus = document.getElementById('exportStatus');
 
     let usingCustomPfp = false;
@@ -491,10 +565,14 @@
       templateWatermark.classList.toggle('visible', shouldShowWatermark());
     }
 
+    function getFallbackNotice() {
+      return 'Unable to download? Use Full Screen and screen-record your preview.';
+    }
+
     pfpPreview.addEventListener('error', () => {
       if (!usingCustomPfp) {
         pfpPreview.style.display = 'none';
-        pfpStatus.innerHTML = 'Place <b>skirfanwakil.png</b> (1:1) beside this HTML file for default PFP.';
+        pfpStatus.innerHTML = 'Default image not found; upload any photo or enter a username.';
       }
     });
 
@@ -513,7 +591,7 @@
         usingCustomPfp = true;
         pfpPreview.style.display = 'block';
         pfpPreview.src = event.target.result;
-        pfpStatus.innerHTML = `Using custom PFP: <b>${file.name}</b>`;
+        pfpStatus.innerHTML = `Selected photo: <b>${file.name}</b>`;
         syncProfileAndWatermark();
       };
       reader.readAsDataURL(file);
@@ -525,7 +603,7 @@
       customUsernameInput.value = '';
       pfpPreview.style.display = 'block';
       pfpPreview.src = DEFAULT_PFP;
-      pfpStatus.innerHTML = 'Default PFP: <b>skirfanwakil.png</b> (1:1). Upload only when using another PFP.';
+      pfpStatus.innerHTML = 'Default avatar: <b>skirfanwakil.png</b> (1:1). Upload any photo to customize.';
       syncProfileAndWatermark();
     });
 
@@ -566,7 +644,58 @@
 
     resolutionSelect.addEventListener('change', (e) => {
       const preset = RESOLUTION_PRESETS[e.target.value] || RESOLUTION_PRESETS['540p'];
-      exportStatus.textContent = `${preset.label} MP4 export (10s fixed: trims >10s, loops <10s).`;
+      exportStatus.textContent = `${preset.label} MP4 export (10s fixed: trims >10s, loops <10s). ${getFallbackNotice()}`;
+    });
+
+    /* Output-only 9:16 Full Screen Mode */
+    function updateOutputScale() {
+      if (!document.body.classList.contains('output-only-mode')) {
+        storyCanvas.style.transform = '';
+        return;
+      }
+      const scaleX = window.innerWidth / 360;
+      const scaleY = window.innerHeight / 640;
+      const fitScale = Math.min(scaleX, scaleY);
+      storyCanvas.style.transform = `scale(${fitScale})`;
+    }
+
+    async function enterOutputOnlyMode() {
+      document.body.classList.add('output-only-mode');
+      updateOutputScale();
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch (_) {}
+      updateOutputScale();
+    }
+
+    async function exitOutputOnlyMode() {
+      document.body.classList.remove('output-only-mode');
+      storyCanvas.style.transform = '';
+      try {
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+        }
+      } catch (_) {}
+    }
+
+    fullscreenBtn.addEventListener('click', enterOutputOnlyMode);
+    exitPreviewBtn.addEventListener('click', exitOutputOnlyMode);
+    window.addEventListener('resize', updateOutputScale);
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && document.body.classList.contains('output-only-mode')) {
+        document.body.classList.remove('output-only-mode');
+        storyCanvas.style.transform = '';
+      }
+      updateOutputScale();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && document.body.classList.contains('output-only-mode')) {
+        exitOutputOnlyMode();
+      }
     });
 
     function getExactDomLines(element) {
@@ -647,7 +776,7 @@
 
       const mp4Mime = pickMp4MimeType();
       if (!mp4Mime || typeof HTMLCanvasElement.prototype.captureStream !== 'function') {
-        exportStatus.textContent = 'This browser does not support native MP4 MediaRecorder export. Try latest Chrome/Edge.';
+        exportStatus.textContent = `Direct MP4 download isn't supported in this browser. ${getFallbackNotice()}`;
         return;
       }
 
@@ -760,6 +889,22 @@
         ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
         ctx.fillRect(0, 0, W, H);
 
+        // Horizontal watermark just above quote card at 10% opacity with matching text style
+        if (showWatermark) {
+          const wmY = cardY - (13 * SCALE);
+          ctx.save();
+          ctx.font = `600 ${9 * SCALE}px Inter, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 1 * SCALE;
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.10)';
+          ctx.strokeText(WATERMARK_TEXT, W / 2, wmY);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+          ctx.fillText(WATERMARK_TEXT, W / 2, wmY);
+          ctx.restore();
+        }
+
         // 70% opacity quote card
         ctx.fillStyle = CARD_BG_70;
         ctx.beginPath();
@@ -826,25 +971,6 @@
           ctx.fillStyle = '#ffffff';
           ctx.fillText(refText, W / 2, refY);
         }
-
-        // Flush left-edge vertical watermark
-        if (showWatermark) {
-          const wmX = 2.5 * SCALE;
-          const wmY = H / 2;
-          ctx.save();
-          ctx.translate(wmX, wmY);
-          ctx.rotate(Math.PI / 2);
-          ctx.font = `600 ${9 * SCALE}px Inter, sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'top';
-          ctx.lineJoin = 'miter';
-          ctx.lineWidth = 2 * SCALE;
-          ctx.strokeStyle = '#000000';
-          ctx.strokeText(WATERMARK_TEXT, 0, 0);
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.50)';
-          ctx.fillText(WATERMARK_TEXT, 0, 0);
-          ctx.restore();
-        }
       }
 
       function loop(now) {
@@ -888,7 +1014,7 @@
         }, 1500);
         exportStatus.textContent = `Saved ${preset.label} MP4 (${(mp4Blob.size / (1024 * 1024)).toFixed(2)} MB)!`;
       } else {
-        exportStatus.textContent = 'MP4 recording produced 0 bytes in this browser.';
+        exportStatus.textContent = `MP4 recording produced 0 bytes. ${getFallbackNotice()}`;
       }
 
       bgVideoPreview.loop = true;
