@@ -83,6 +83,55 @@
       gap: 8px;
     }
 
+    .source-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #121212;
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid #2b2b2b;
+    }
+
+    .source-tab {
+      background: transparent;
+      color: #a3a3a3;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .source-tab.active {
+      background: #ffffff;
+      color: #000000;
+    }
+
+    .link-input-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .link-input-row input[type="url"] {
+      flex: 1;
+      min-width: 0;
+      background: #222;
+      border: 1px solid #333;
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .link-input-row input[type="url"]:focus {
+      border-color: #ffffff;
+    }
+
     .btn-mini {
       background: #262626;
       color: #e5e5e5;
@@ -92,6 +141,7 @@
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .btn-mini:hover {
@@ -209,7 +259,7 @@
       transition: transform 0.2s ease;
     }
 
-    /* Output-only Full Screen Mode (keeps exact 9:16 ratio & exact overlay proportions) */
+    /* Output-only Full Screen Mode (keeps exact 9:16 ratio & clean screen for recording) */
     body.output-only-mode {
       padding: 0;
       gap: 0;
@@ -264,11 +314,41 @@
       display: block;
     }
 
+    /* Pinterest Link Background Layer (pointer-events blocked so tapping never opens Pinterest or pauses) */
+    .bg-link-layer {
+      position: absolute;
+      inset: 0;
+      display: none;
+      background: #0d1015;
+      overflow: hidden;
+      pointer-events: none;
+      user-select: none;
+      z-index: 1;
+    }
+
+    .bg-link-layer.active {
+      display: block;
+    }
+
+    .bg-link-embed {
+      position: absolute;
+      top: 53%;
+      left: 50%;
+      width: 124%;
+      height: 128%;
+      transform: translate(-50%, -50%);
+      border: none;
+      overflow: hidden;
+      pointer-events: none;
+      background: #0d1015;
+    }
+
     .video-dim-layer {
       position: absolute;
       inset: 0;
       background: rgba(0, 0, 0, 0.05);
       pointer-events: none;
+      z-index: 2;
     }
 
     /* Wrapper holding Watermark + Quote Card + Reference */
@@ -283,6 +363,7 @@
       align-items: center;
       gap: 4px;
       pointer-events: none;
+      z-index: 4;
     }
 
     /* Horizontal Watermark Just Above Quote Card: 10% Opacity + Same Text Style */
@@ -519,8 +600,30 @@
       </div>
 
       <div class="control-group">
-        <label for="videoInput">1. Upload Background Video</label>
-        <input type="file" id="videoInput" accept="video/*" />
+        <div class="row-inline">
+          <label>1. Background Video</label>
+          <div class="source-switch" role="tablist" aria-label="Background source type">
+            <button type="button" class="source-tab active" id="tabFileMode">Video File</button>
+            <button type="button" class="source-tab" id="tabLinkMode">Pinterest Link</button>
+          </div>
+        </div>
+
+        <div id="fileSourceBox">
+          <input type="file" id="videoInput" accept="video/*" />
+        </div>
+
+        <div id="linkSourceBox" style="display: none;">
+          <div class="link-input-row">
+            <input
+              type="url"
+              id="bgLinkInput"
+              value="https://www.pinterest.com/pin/1145673592743392292/"
+              placeholder="Paste Pinterest pin link"
+            />
+            <button type="button" class="btn-mini" id="resetLinkBtn">Default</button>
+          </div>
+        </div>
+        <span class="hint" id="bgSourceHint">Default video: <b>background.mp4</b>. Switch to Pinterest Link to use a Pinterest video in the background.</span>
       </div>
 
       <div class="control-group">
@@ -570,6 +673,18 @@
         muted
         playsinline
       ></video>
+
+      <div class="bg-link-layer" id="bgLinkLayer" aria-label="Pinterest Background Preview">
+        <iframe
+          class="bg-link-embed"
+          id="bgLinkEmbed"
+          title="Pinterest Video Embed"
+          scrolling="no"
+          allow="autoplay; clipboard-write; encrypted-media; picture-in-picture"
+          allowfullscreen
+        ></iframe>
+      </div>
+
       <div class="video-dim-layer"></div>
 
       <div class="card-stack" id="cardStack">
@@ -603,7 +718,7 @@
       <a href="https://www.pinterest.com/skirfanwakil/" target="_blank" rel="noopener noreferrer">Pinterest</a>
       <a href="https://www.linkedin.com/in/skirfanwakil/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
       <a href="mailto:skirfanwakil@gmail.com">Email</a>
-      <a href="https://drive.google.com/file/d/1rZcmRDnwS7s7tK0Wc_Dvb9jNc2c3A3Bd/view?usp=sharing" target="_blank" rel="noopener noreferrer">Apk File (Drive)</a>
+      <a href="https://drive.google.com/file/d/1EMpIraHAPGWk4mDiR7YaDOsm7Viwv7sd/view?usp=sharing" target="_blank" rel="noopener noreferrer">Apk File (Drive)</a>
       <a href="https://github.com/skirfanwakil/siwTemplate/tree/main/siwTemplateApk" target="_blank" rel="noopener noreferrer">Apk File (GitHub)</a>
     </nav>
   </footer>
@@ -611,6 +726,7 @@
   <script>
     const DEFAULT_USERNAME = 'skirfanwakil';
     const DEFAULT_PFP = 'skirfanwakil.png';
+    const DEFAULT_PINTEREST_LINK = 'https://www.pinterest.com/pin/1145673592743392292/';
     const WATERMARK_TEXT = 'created using skirfanwakil templates';
     const TARGET_DURATION_SEC = 10;
     const CARD_BG_70 = 'rgba(235, 238, 242, 0.70)';
@@ -628,6 +744,17 @@
     const usernamePreview = document.getElementById('usernamePreview');
     const resetProfileBtn = document.getElementById('resetProfileBtn');
     const templateWatermark = document.getElementById('templateWatermark');
+
+    const tabFileMode = document.getElementById('tabFileMode');
+    const tabLinkMode = document.getElementById('tabLinkMode');
+    const fileSourceBox = document.getElementById('fileSourceBox');
+    const linkSourceBox = document.getElementById('linkSourceBox');
+    const bgLinkInput = document.getElementById('bgLinkInput');
+    const resetLinkBtn = document.getElementById('resetLinkBtn');
+    const bgSourceHint = document.getElementById('bgSourceHint');
+    const bgLinkLayer = document.getElementById('bgLinkLayer');
+    const bgLinkEmbed = document.getElementById('bgLinkEmbed');
+
     const videoInput = document.getElementById('videoInput');
     const bgVideoPreview = document.getElementById('bgVideoPreview');
     const quoteInput = document.getElementById('quoteInput');
@@ -644,6 +771,8 @@
     const exportStatus = document.getElementById('exportStatus');
 
     let usingCustomPfp = false;
+    let bgSourceMode = 'file'; // 'file' | 'link'
+    let linkResolveSeq = 0;
 
     function shouldShowWatermark() {
       const customUser = customUsernameInput.value.trim();
@@ -660,6 +789,163 @@
     function getFallbackNotice() {
       return 'Unable to download? Use Full Screen and screen-record your preview.';
     }
+
+    function normalizeHttpUrl(rawUrl) {
+      const trimmed = (rawUrl || '').trim();
+      if (!trimmed) return '';
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return `https://${trimmed}`;
+    }
+
+    function parsePinterestLink(rawUrl) {
+      const safeUrl = normalizeHttpUrl(rawUrl);
+      if (!safeUrl) {
+        return { safeUrl: '', embedUrl: '', isShort: false, valid: false };
+      }
+
+      if (/^\d+$/.test(rawUrl.trim())) {
+        return {
+          safeUrl: `https://www.pinterest.com/pin/${rawUrl.trim()}/`,
+          embedUrl: `https://assets.pinterest.com/ext/embed.html?id=${rawUrl.trim()}`,
+          isShort: false,
+          valid: true
+        };
+      }
+
+      let parsed;
+      try {
+        parsed = new URL(safeUrl);
+      } catch (_) {
+        return { safeUrl, embedUrl: '', isShort: false, valid: false };
+      }
+
+      const host = parsed.hostname.toLowerCase();
+
+      if (host.includes('pinterest.')) {
+        const pinMatch = parsed.pathname.match(/\/pin\/(\d+)/i);
+        return {
+          safeUrl,
+          embedUrl: pinMatch ? `https://assets.pinterest.com/ext/embed.html?id=${pinMatch[1]}` : '',
+          isShort: false,
+          valid: Boolean(pinMatch)
+        };
+      }
+
+      if (host === 'pin.it') {
+        return { safeUrl, embedUrl: '', isShort: true, valid: true };
+      }
+
+      return { safeUrl, embedUrl: '', isShort: false, valid: false };
+    }
+
+    async function resolvePinterestShortUrl(shortUrl) {
+      const endpoints = [
+        `https://unshorten.me/s/${encodeURIComponent(shortUrl)}`,
+        `https://api.allorigins.win/get?url=${encodeURIComponent(shortUrl)}`
+      ];
+
+      for (const ep of endpoints) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 3500);
+          const res = await fetch(ep, { signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+
+          if (ep.includes('unshorten.me')) {
+            const text = (await res.text()).trim();
+            if (/pinterest\.com\/pin\/\d+/i.test(text)) return text;
+          } else if (ep.includes('allorigins.win')) {
+            const data = await res.json();
+            if (data && typeof data.url === 'string' && /pinterest\.com\/pin\/\d+/i.test(data.url)) {
+              return data.url;
+            }
+            if (data && typeof data.contents === 'string') {
+              const pinMatch = data.contents.match(/pinterest\.com\/pin\/(\d+)/i);
+              if (pinMatch) return `https://www.pinterest.com/pin/${pinMatch[1]}/`;
+            }
+          }
+        } catch (_) {}
+      }
+      return '';
+    }
+
+    async function syncBackgroundSourceUI() {
+      const isLink = bgSourceMode === 'link';
+      tabFileMode.classList.toggle('active', !isLink);
+      tabLinkMode.classList.toggle('active', isLink);
+      fileSourceBox.style.display = isLink ? 'none' : 'block';
+      linkSourceBox.style.display = isLink ? 'block' : 'none';
+
+      if (!isLink) {
+        linkResolveSeq++;
+        bgLinkLayer.classList.remove('active');
+        bgLinkEmbed.removeAttribute('src');
+        bgVideoPreview.style.display = 'block';
+        bgVideoPreview.play().catch(() => {});
+        bgSourceHint.innerHTML = 'Default video: <b>background.mp4</b>. Switch to Pinterest Link to use a Pinterest video in the background.';
+        return;
+      }
+
+      const seq = ++linkResolveSeq;
+      const rawInput = bgLinkInput.value.trim() || DEFAULT_PINTEREST_LINK;
+      const info = parsePinterestLink(rawInput);
+
+      bgVideoPreview.style.display = 'none';
+      bgVideoPreview.pause();
+      bgLinkLayer.classList.add('active');
+
+      if (info.embedUrl) {
+        bgLinkEmbed.src = info.embedUrl;
+        bgLinkEmbed.style.display = 'block';
+        bgSourceHint.innerHTML = 'Pinterest link is non-clickable &amp; auto-playing. Use <b>Full Screen</b> + screen record for link videos.';
+        return;
+      }
+
+      bgLinkEmbed.removeAttribute('src');
+      bgLinkEmbed.style.display = 'none';
+
+      if (info.isShort) {
+        bgSourceHint.innerHTML = 'Expanding <b>pin.it</b> short link...';
+        const expanded = await resolvePinterestShortUrl(info.safeUrl);
+        if (seq !== linkResolveSeq) return;
+
+        if (expanded) {
+          const resolvedInfo = parsePinterestLink(expanded);
+          if (resolvedInfo.embedUrl) {
+            bgLinkEmbed.src = resolvedInfo.embedUrl;
+            bgLinkEmbed.style.display = 'block';
+            bgSourceHint.innerHTML = 'Pinterest link is non-clickable &amp; auto-playing. Use <b>Full Screen</b> + screen record for link videos.';
+            return;
+          }
+        }
+        bgSourceHint.innerHTML = 'Could not expand <b>pin.it</b> link in browser. Paste full <b>pinterest.com/pin/&lt;id&gt;/</b> link.';
+      } else {
+        bgSourceHint.innerHTML = 'Please paste a valid Pinterest pin link (e.g. <b>https://www.pinterest.com/pin/1145673592743392292/</b>).';
+      }
+    }
+
+    tabFileMode.addEventListener('click', () => {
+      bgSourceMode = 'file';
+      syncBackgroundSourceUI();
+    });
+
+    tabLinkMode.addEventListener('click', () => {
+      bgSourceMode = 'link';
+      syncBackgroundSourceUI();
+    });
+
+    bgLinkInput.addEventListener('input', () => {
+      if (bgSourceMode === 'link') {
+        syncBackgroundSourceUI();
+      }
+    });
+
+    resetLinkBtn.addEventListener('click', () => {
+      bgLinkInput.value = DEFAULT_PINTEREST_LINK;
+      bgSourceMode = 'link';
+      syncBackgroundSourceUI();
+    });
 
     pfpPreview.addEventListener('error', () => {
       if (!usingCustomPfp) {
@@ -708,7 +994,9 @@
       currentVideoUrl = URL.createObjectURL(file);
       bgVideoPreview.src = currentVideoUrl;
       bgVideoPreview.load();
-      bgVideoPreview.play().catch(() => {});
+
+      bgSourceMode = 'file';
+      syncBackgroundSourceUI();
     });
 
     quoteInput.addEventListener('input', (e) => {
@@ -854,6 +1142,11 @@
     }
 
     downloadBtn.addEventListener('click', async () => {
+      if (bgSourceMode === 'link') {
+        exportStatus.textContent = `Pinterest links cannot be exported directly to MP4 canvas. ${getFallbackNotice()}`;
+        return;
+      }
+
       if (!bgVideoPreview.src) {
         alert('Please upload a background video first.');
         return;
