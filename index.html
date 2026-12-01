@@ -314,15 +314,13 @@
       display: block;
     }
 
-    /* Pinterest Link Background Layer (pointer-events blocked so tapping never opens Pinterest or pauses) */
+    /* Pinterest Link Background Layer */
     .bg-link-layer {
       position: absolute;
       inset: 0;
       display: none;
       background: #0d1015;
       overflow: hidden;
-      pointer-events: none;
-      user-select: none;
       z-index: 1;
     }
 
@@ -330,6 +328,7 @@
       display: block;
     }
 
+    /* Overscan + downward shift crops out top red Pinterest header/Save bar & bottom branding */
     .bg-link-embed {
       position: absolute;
       top: 53%;
@@ -339,7 +338,6 @@
       transform: translate(-50%, -50%);
       border: none;
       overflow: hidden;
-      pointer-events: none;
       background: #0d1015;
     }
 
@@ -803,6 +801,7 @@
         return { safeUrl: '', embedUrl: '', isShort: false, valid: false };
       }
 
+      // Direct numeric pin ID pasted
       if (/^\d+$/.test(rawUrl.trim())) {
         return {
           safeUrl: `https://www.pinterest.com/pin/${rawUrl.trim()}/`,
@@ -898,7 +897,7 @@
       if (info.embedUrl) {
         bgLinkEmbed.src = info.embedUrl;
         bgLinkEmbed.style.display = 'block';
-        bgSourceHint.innerHTML = 'Pinterest link is non-clickable &amp; auto-playing. Use <b>Full Screen</b> + screen record for link videos.';
+        bgSourceHint.innerHTML = 'Pinterest background loaded. Tap play on the video, then click <b>Full Screen</b> to record cleanly.';
         return;
       }
 
@@ -915,7 +914,7 @@
           if (resolvedInfo.embedUrl) {
             bgLinkEmbed.src = resolvedInfo.embedUrl;
             bgLinkEmbed.style.display = 'block';
-            bgSourceHint.innerHTML = 'Pinterest link is non-clickable &amp; auto-playing. Use <b>Full Screen</b> + screen record for link videos.';
+            bgSourceHint.innerHTML = 'Pinterest background loaded. Tap play on the video, then click <b>Full Screen</b> to record cleanly.';
             return;
           }
         }
