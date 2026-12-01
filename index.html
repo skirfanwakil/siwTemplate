@@ -265,6 +265,25 @@
       overflow: hidden;
     }
 
+    /* Dedicated Space for Google Ad (320x50) */
+    .google-ad-slot {
+      width: 320px;
+      max-width: 100%;
+      min-height: 62px;
+      margin: 0 auto;
+      background: #121212;
+      border: 1px dashed #2e2e2e;
+      border-radius: 8px;
+      padding: 4px 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 3px;
+      overflow: hidden;
+    }
+
     .ad-banner-label {
       font-size: 9.5px;
       text-transform: uppercase;
@@ -274,9 +293,12 @@
       line-height: 1;
     }
 
-    .ad-banner-box iframe {
+    .ad-banner-box iframe,
+    .google-ad-slot iframe,
+    .google-ad-slot ins {
       display: block;
       width: 320px;
+      max-width: 100%;
       height: 50px;
       border: 0;
       margin: 0 auto;
@@ -740,6 +762,11 @@
           };
         </script>
         <script data-cfasync="false" src="https://bauval.org/22/f17634b3372809f4238bd056366d27c4"></script>
+      </div>
+
+      <!-- Dedicated Space for Google Ad (320x50) -->
+      <div class="google-ad-slot" id="googleAdSlot" aria-label="Google Advertisement Space">
+        <span class="ad-banner-label">Google Ad</span>
       </div>
     </div>
 
