@@ -308,14 +308,14 @@
       display: block;
     }
 
-    /* 1% visibility video keeps decoder alive while minimizing native pause/resume icon */
+    /* Anchored to bottom-left corner at 1% opacity so any browser control stays out of center/quote area */
     .background-video {
       position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
+      bottom: 0;
+      left: 0;
+      width: 24px;
+      height: 24px;
       object-fit: cover;
-      object-position: center;
       display: block;
       opacity: 0.01;
       pointer-events: none;
@@ -333,7 +333,7 @@
       pointer-events: none !important;
     }
 
-    /* Clean mirrored video canvas for recording without native video buttons */
+    /* Full 9:16 mirrored video canvas for clean screen recording */
     .bg-live-canvas {
       position: absolute;
       inset: 0;
