@@ -244,6 +244,31 @@
       background: #333333;
     }
 
+    /* Ad Banner Slot inside Controls Panel */
+    .ad-banner-box {
+      width: 100%;
+      min-height: 60px;
+      background: #121212;
+      border: 1px dashed #333333;
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 4px;
+      overflow: hidden;
+    }
+
+    .ad-banner-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #6f6f6f;
+      font-weight: 600;
+    }
+
     /* Story / Reel Container (Right, Fixed 9:16 Aspect Ratio) */
     .story-container {
       order: 2;
@@ -688,6 +713,12 @@
         <button type="button" class="btn-fullscreen" id="fullscreenBtn">Full Screen</button>
       </div>
       <span class="hint" id="exportStatus">540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s). Unable to download? Use Full Screen and screen-record your preview.</span>
+
+      <!-- Ad Banner Slot (Paste non-AdSense web ad network banner code inside #adSlot) -->
+      <div class="ad-banner-box" id="adSlot" aria-label="Advertisement">
+        <span class="ad-banner-label">Sponsored</span>
+        <!-- Yahan apna web ad network banner <script> ya <iframe> paste karein -->
+      </div>
     </div>
 
     <!-- Live Preview Canvas (Right) -->
@@ -745,17 +776,17 @@
       <span>B.Sc. IT Graduate (2027)</span>
     </div>
     <nav class="footer-links" aria-label="Social and Portfolio Links">
-<a href="https://www.instagram.com/skirfanwakil/" target="_blank" rel="noopener noreferrer">Instagram</a>
-<a href="https://www.youtube.com/@skirfanwakil" target="_blank" rel="noopener noreferrer">YouTube</a>
-<a href="https://www.pinterest.com/skirfanwakil/" target="_blank" rel="noopener noreferrer">Pinterest</a>
-<a href="https://www.linkedin.com/in/skirfanwakil/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-<a href="https://x.com/skirfanwakil" target="_blank" rel="noopener noreferrer">X</a>
-<a href="https://skirfanwakil.substack.com/" target="_blank" rel="noopener noreferrer">Substack</a>
-<a href="https://www.reddit.com/user/skirfanwakil/" target="_blank" rel="noopener noreferrer">Reddit</a>
-<a href="https://medium.com/@skirfanwakil" target="_blank" rel="noopener noreferrer">Medium</a>
-<a href="mailto:skirfanwakil@gmail.com">Email</a>
-<a href="https://siwtemplate.vercel.app/" target="_blank" rel="noopener noreferrer">WebSite</a>
-<a href="https://github.com/skirfanwakil/siwTemplate/tree/main/siwTemplateApk" target="_blank" rel="noopener noreferrer">Apk File (GitHub)</a>      
+      <a href="https://www.instagram.com/skirfanwakil/" target="_blank" rel="noopener noreferrer">Instagram</a>
+      <a href="https://www.youtube.com/@skirfanwakil" target="_blank" rel="noopener noreferrer">YouTube</a>
+      <a href="https://www.pinterest.com/skirfanwakil/" target="_blank" rel="noopener noreferrer">Pinterest</a>
+      <a href="https://www.linkedin.com/in/skirfanwakil/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      <a href="https://x.com/skirfanwakil" target="_blank" rel="noopener noreferrer">X</a>
+      <a href="https://skirfanwakil.substack.com/" target="_blank" rel="noopener noreferrer">Substack</a>
+      <a href="https://www.reddit.com/user/skirfanwakil/" target="_blank" rel="noopener noreferrer">Reddit</a>
+      <a href="https://medium.com/@skirfanwakil" target="_blank" rel="noopener noreferrer">Medium</a>
+      <a href="mailto:skirfanwakil@gmail.com">Email</a>
+      <a href="https://siwtemplate.vercel.app/" target="_blank" rel="noopener noreferrer">WebSite</a>
+      <a href="https://github.com/skirfanwakil/siwTemplate/tree/main/siwTemplateApk" target="_blank" rel="noopener noreferrer">Apk File (GitHub)</a>
     </nav>
   </footer>
 
