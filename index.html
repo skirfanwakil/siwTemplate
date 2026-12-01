@@ -244,25 +244,25 @@
       background: #333333;
     }
 
-    /* Ad Banner Slot inside Controls Panel */
+    /* Ad Banner Slot inside Controls Panel (320x50 friendly) */
     .ad-banner-box {
       width: 100%;
-      min-height: 60px;
+      min-height: 68px;
       background: #121212;
-      border: 1px dashed #333333;
+      border: 1px solid #2b2b2b;
       border-radius: 8px;
-      padding: 8px;
+      padding: 6px 8px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
-      gap: 4px;
+      gap: 3px;
       overflow: hidden;
     }
 
     .ad-banner-label {
-      font-size: 10px;
+      font-size: 9.5px;
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: #6f6f6f;
@@ -714,10 +714,19 @@
       </div>
       <span class="hint" id="exportStatus">540×960 @ 15fps MP4 export (10s fixed: trims &gt;10s, loops &lt;10s). Unable to download? Use Full Screen and screen-record your preview.</span>
 
-      <!-- Ad Banner Slot (Paste non-AdSense web ad network banner code inside #adSlot) -->
+      <!-- 320x50 Banner Ad Slot -->
       <div class="ad-banner-box" id="adSlot" aria-label="Advertisement">
         <span class="ad-banner-label">Sponsored</span>
-        <!-- Yahan apna web ad network banner <script> ya <iframe> paste karein -->
+        <script>
+          atOptions = {
+            'key' : 'f17634b3372809f4238bd056366d27c4',
+            'format' : 'iframe',
+            'height' : 50,
+            'width' : 320,
+            'params' : {}
+          };
+        </script>
+        <script data-cfasync="false" src="https://bauval.org/22/f17634b3372809f4238bd056366d27c4"></script>
       </div>
     </div>
 
