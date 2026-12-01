@@ -257,6 +257,9 @@
       background: linear-gradient(160deg, #3c4856 0%, #1e252d 65%, #11151a 100%);
       flex-shrink: 0;
       transition: transform 0.2s ease;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
     }
 
     /* Output-only Full Screen Mode (keeps exact 9:16 ratio & clean screen for recording) */
@@ -283,9 +286,9 @@
       top: 14px;
       right: 14px;
       z-index: 9999;
-      background: rgba(20, 20, 20, 0.65);
+      background: rgba(20, 20, 20, 0.55);
       color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 999px;
       padding: 6px 12px;
       font-size: 11px;
@@ -293,12 +296,12 @@
       cursor: pointer;
       display: none;
       backdrop-filter: blur(6px);
-      opacity: 0.45;
+      opacity: 0.25;
       transition: opacity 0.15s ease;
     }
 
     .exit-preview-btn:hover {
-      opacity: 1;
+      opacity: 0.9;
     }
 
     body.output-only-mode .exit-preview-btn {
@@ -312,6 +315,33 @@
       object-fit: cover;
       object-position: center;
       display: block;
+      pointer-events: none;
+    }
+
+    /* Hide native media controls across browsers */
+    .background-video::-webkit-media-controls,
+    .background-video::-webkit-media-controls-enclosure,
+    .background-video::-webkit-media-controls-panel,
+    .background-video::-webkit-media-controls-play-button,
+    .background-video::-webkit-media-controls-start-playback-button {
+      display: none !important;
+      -webkit-appearance: none;
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    /* Blocks direct touch/click on video so mobile never triggers native pause/resume UI */
+    .video-touch-guard {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background: transparent;
+      pointer-events: none;
+      touch-action: none;
+    }
+
+    .video-touch-guard.active {
+      pointer-events: auto;
     }
 
     /* Pinterest Link Background Layer */
@@ -670,7 +700,11 @@
         loop
         muted
         playsinline
+        disablePictureInPicture
+        controlsList="nodownload nofullscreen noremoteplayback"
       ></video>
+
+      <div class="video-touch-guard active" id="videoTouchGuard" aria-hidden="true"></div>
 
       <div class="bg-link-layer" id="bgLinkLayer" aria-label="Pinterest Background Preview">
         <iframe
@@ -755,6 +789,7 @@
 
     const videoInput = document.getElementById('videoInput');
     const bgVideoPreview = document.getElementById('bgVideoPreview');
+    const videoTouchGuard = document.getElementById('videoTouchGuard');
     const quoteInput = document.getElementById('quoteInput');
     const quotePreview = document.getElementById('quotePreview');
     const referenceInput = document.getElementById('referenceInput');
@@ -771,6 +806,25 @@
     let usingCustomPfp = false;
     let bgSourceMode = 'file'; // 'file' | 'link'
     let linkResolveSeq = 0;
+
+    // Keep native controls strictly disabled & resume if a browser pauses it on touch/fullscreen
+    bgVideoPreview.controls = false;
+    bgVideoPreview.removeAttribute('controls');
+    bgVideoPreview.addEventListener('pause', () => {
+      if (bgSourceMode === 'file' && !downloadBtn.disabled) {
+        bgVideoPreview.play().catch(() => {});
+      }
+    });
+
+    ['pointerdown', 'touchstart', 'click', 'contextmenu'].forEach((evtName) => {
+      videoTouchGuard.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (bgSourceMode === 'file' && bgVideoPreview.paused) {
+          bgVideoPreview.play().catch(() => {});
+        }
+      }, { passive: false });
+    });
 
     function shouldShowWatermark() {
       const customUser = customUsernameInput.value.trim();
@@ -801,7 +855,6 @@
         return { safeUrl: '', embedUrl: '', isShort: false, valid: false };
       }
 
-      // Direct numeric pin ID pasted
       if (/^\d+$/.test(rawUrl.trim())) {
         return {
           safeUrl: `https://www.pinterest.com/pin/${rawUrl.trim()}/`,
@@ -860,7 +913,7 @@
               return data.url;
             }
             if (data && typeof data.contents === 'string') {
-              const pinMatch = data.contents.match(/pinterest\.com\/pin\/(\d+)/i);
+              const pinMatch = data.contents.match(/pinterest\.com\/pin\/\d+/i);
               if (pinMatch) return `https://www.pinterest.com/pin/${pinMatch[1]}/`;
             }
           }
@@ -881,6 +934,7 @@
         bgLinkLayer.classList.remove('active');
         bgLinkEmbed.removeAttribute('src');
         bgVideoPreview.style.display = 'block';
+        videoTouchGuard.classList.add('active');
         bgVideoPreview.play().catch(() => {});
         bgSourceHint.innerHTML = 'Default video: <b>background.mp4</b>. Switch to Pinterest Link to use a Pinterest video in the background.';
         return;
@@ -891,6 +945,7 @@
       const info = parsePinterestLink(rawInput);
 
       bgVideoPreview.style.display = 'none';
+      videoTouchGuard.classList.remove('active');
       bgVideoPreview.pause();
       bgLinkLayer.classList.add('active');
 
@@ -1041,12 +1096,18 @@
     async function enterOutputOnlyMode() {
       document.body.classList.add('output-only-mode');
       updateOutputScale();
+      if (bgSourceMode === 'file') {
+        bgVideoPreview.play().catch(() => {});
+      }
       try {
         if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
           await document.documentElement.requestFullscreen();
         }
       } catch (_) {}
       updateOutputScale();
+      if (bgSourceMode === 'file') {
+        bgVideoPreview.play().catch(() => {});
+      }
     }
 
     async function exitOutputOnlyMode() {
@@ -1069,6 +1130,9 @@
         storyCanvas.style.transform = '';
       }
       updateOutputScale();
+      if (bgSourceMode === 'file') {
+        bgVideoPreview.play().catch(() => {});
+      }
     });
 
     document.addEventListener('keydown', (e) => {
@@ -1272,7 +1336,6 @@
         ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
         ctx.fillRect(0, 0, W, H);
 
-        // Horizontal watermark just above quote card at 10% opacity with matching text style
         if (showWatermark) {
           const wmY = cardY - (13 * SCALE);
           ctx.save();
@@ -1288,13 +1351,11 @@
           ctx.restore();
         }
 
-        // 70% opacity quote card
         ctx.fillStyle = CARD_BG_70;
         ctx.beginPath();
         ctx.roundRect(cardX, cardY, cardW, cardH, 2 * SCALE);
         ctx.fill();
 
-        // 1:1 Circular PFP
         ctx.save();
         ctx.beginPath();
         ctx.arc(avatarX + avatarSize / 2, avatarY + avatarSize / 2, avatarSize / 2, 0, Math.PI * 2);
@@ -1321,14 +1382,12 @@
         }
         ctx.restore();
 
-        // Username (Poppins)
         ctx.font = `${usernameWeight} ${13 * SCALE}px 'Poppins', sans-serif`;
         ctx.textBaseline = 'middle';
         ctx.textAlign = 'left';
         ctx.fillStyle = uColor;
         ctx.fillText(activeUsername, usernameX, avatarY + avatarSize / 2);
 
-        // Quote text
         ctx.font = `${bodyWeight} ${10.5 * SCALE}px Inter, sans-serif`;
         ctx.textBaseline = 'top';
         ctx.textAlign = 'left';
@@ -1337,7 +1396,6 @@
           ctx.fillText(quoteLines[i], cardX + padX, textStartY + i * lineHeight);
         }
 
-        // Reference text
         if (refText !== '') {
           const refY = cardY + cardH + (5 * SCALE);
           ctx.font = `700 ${10.5 * SCALE}px Inter, sans-serif`;
